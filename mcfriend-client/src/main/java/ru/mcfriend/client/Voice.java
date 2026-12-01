@@ -12,7 +12,7 @@ import net.minecraft.nbt.NbtCompound;
  * оригинальный рендерер, пузырь над инвентарём и «мяу» подхватят это без изменений.
  */
 public final class Voice {
-	private record Chunk(String text, String mood, int ticks) {
+	private record Chunk(String text, String mood, int face, int ticks) {
 	}
 
 	private static final TrackedData<NbtCompound> SAYS = findSays();
@@ -21,6 +21,7 @@ public final class Voice {
 	private int left;
 	private boolean shown;
 	private int number;
+	private int faceNow;
 	private long nextAllowed;
 
 	@SuppressWarnings("unchecked")
@@ -42,7 +43,7 @@ public final class Voice {
 	/**
 	 * priority: 0 — «от нечего делать» (пропускается, если занято), 1 — обычная, 2 — важная (ждёт очереди, паузу игнорирует).
 	 */
-	public boolean say(String text, String mood, int priority, long now, int gapTicks) {
+	public boolean say(String text, String mood, int face, int priority, long now, int gapTicks) {
 		if (SAYS == null || text == null || text.isBlank()) {
 			return false;
 		}
@@ -58,7 +59,7 @@ public final class Voice {
 		}
 		for (String part : split(text)) {
 			int ticks = Math.max(24, Math.min(240, 10 + Math.round(part.length() * 3.2f)));
-			queue.add(new Chunk(part, mood, ticks));
+			queue.add(new Chunk(part, mood, face, ticks));
 		}
 		nextAllowed = now + gapTicks;
 		return true;
@@ -70,6 +71,36 @@ public final class Voice {
 		if (shown) {
 			put(b, "", "спокойно");
 			shown = false;
+		}
+		endFace(b);
+	}
+
+	/** Лицо во время реплики: тем же способом, что в оригинале (лицоРеплики / продлитьРеплики / погасить). */
+	private void showFace(BoryaEntity b, int face, int ticks) {
+		try {
+			if (face == 0) {
+				endFace(b);
+				return;
+			}
+			float secs = ticks / 20.0f;
+			if (b.eyes().выходкаСейчас() == face) {
+				b.eyes().продлитьРеплики(face, secs);
+			} else {
+				b.eyes().лицоРеплики(face, secs);
+			}
+			faceNow = face;
+		} catch (RuntimeException ignored) {
+			// лицо — украшение, из-за него реплика не должна пропасть
+		}
+	}
+
+	private void endFace(BoryaEntity b) {
+		if (faceNow != 0) {
+			try {
+				b.eyes().погасить(faceNow);
+			} catch (RuntimeException ignored) {
+			}
+			faceNow = 0;
 		}
 	}
 
@@ -83,6 +114,9 @@ public final class Voice {
 			}
 			put(b, "", "спокойно");
 			shown = false;
+			if (queue.isEmpty()) {
+				endFace(b);
+			}
 			left = 8; // короткая пауза между кусками
 			nextAllowed = Math.max(nextAllowed, now + gapTicks);
 			return;
@@ -94,6 +128,7 @@ public final class Voice {
 		Chunk next = queue.poll();
 		if (next != null) {
 			put(b, next.text, next.mood);
+			showFace(b, next.face, next.ticks + 10);
 			shown = true;
 			left = next.ticks;
 		}

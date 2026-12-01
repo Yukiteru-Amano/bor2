@@ -171,6 +171,19 @@ public final class Reflexes {
 				b.eyes().смотреть(lastWorkPos, false);
 			}
 		}
+		if (plan.mode == Mode.FOLLOW && age >= lookAt) {
+			lookAt = age + 4;
+			// обычное поведение: смотрит на тебя, когда ты рядом; изредка отводит взгляд
+			if (b.squaredDistanceTo(p) < 144.0) {
+				if (age % 160 < 14) {
+					b.eyes().глянуть(b.getPos().add(Vec3d.fromPolar(0, b.getYaw() + 40f + (age / 160 % 3) * 90f).multiply(3, 0, 3)).add(0, 1.2, 0));
+				} else {
+					b.eyes().смотреть(p);
+				}
+			} else {
+				b.eyes().отпустить();
+			}
+		}
 		return plan;
 	}
 

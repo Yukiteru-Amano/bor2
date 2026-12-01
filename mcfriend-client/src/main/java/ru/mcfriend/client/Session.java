@@ -97,7 +97,7 @@ public final class Session {
 		vars.putIfAbsent("server", serverName);
 		vars.putIfAbsent("n", String.valueOf(rec.visits));
 		String text = book.pick(tag, vars);
-		return voice.say(text, LineBook.moodFor(tag), priority, ticks, BoryaOnServers.config.minSecondsBetweenLines * 20);
+		return voice.say(text, LineBook.moodFor(tag), LineBook.faceFor(tag), priority, ticks, BoryaOnServers.config.minSecondsBetweenLines * 20);
 	}
 
 	public void tick(MinecraftClient mc) {

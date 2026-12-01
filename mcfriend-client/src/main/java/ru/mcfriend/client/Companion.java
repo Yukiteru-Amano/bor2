@@ -76,6 +76,20 @@ public final class Companion {
 	private boolean helpedSaid;
 
 	/** Это наш клиентский Боря? (нужно, чтобы не дать игроку «ударить» его через сервер) */
+	/** Лицо Бори (моргание, взгляд, выражения) считает сервер; здесь разрешаем считать его на клиенте. Сбрасывается, если что-то пошло не так. */
+	public static volatile boolean eyesLocal = true;
+
+	public static boolean ownsWorld(net.minecraft.world.World w) {
+		return eyesLocal && current != null && current.getWorld() == w;
+	}
+
+	public static void eyesFailed(RuntimeException e) {
+		if (eyesLocal) {
+			eyesLocal = false;
+			BoryaOnServers.LOG.error("Лицо Бори на клиенте не считается, отключаю (Боря продолжит без мимики)", e);
+		}
+	}
+
 	public static boolean isOurs(Entity e) {
 		return e != null && e == current;
 	}

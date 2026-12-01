@@ -92,16 +92,46 @@ public final class LineBook {
 		return text;
 	}
 
-	/** Настроение голоса по тегу (какой из голосов мода звучит: спокойно, радость, испуг, вопрос, ворчит, злой). */
-	private static final Map<String, String> MOODS = Map.ofEntries(
-			Map.entry("join_first", "радость"), Map.entry("join_again", "радость"), Map.entry("join_often", "радость"),
-			Map.entry("join_quick", "вопрос"), Map.entry("join_longtime", "радость"),
-			Map.entry("player_new", "вопрос"), Map.entry("player_always", "ворчит"), Map.entry("player_often", "вопрос"),
-			Map.entry("thunder", "испуг"), Map.entry("low_hp", "испуг"), Map.entry("dim_nether", "испуг"),
-			Map.entry("poke_hit", "ворчит"), Map.entry("mob_seen", "испуг"), Map.entry("death_often", "ворчит"), Map.entry("afk", "вопрос"),
-			Map.entry("mode_bedwars", "радость"), Map.entry("mode_skywars", "радость"), Map.entry("mode_duels", "радость"));
+	/**
+	 * Эмоции по тегу реплики: {голос из SAYS, выражение лица}. Голоса (как в оригинале): спокойно, радость, испуг, вопрос, ворчит, злой.
+	 * Выражения лица (номера из Trick оригинала): 2 опустить взгляд, 3 прищур, 4 кошачий, 6 удивление, 8 вопрос, 9 радость,
+	 * 10 не испугался, 11 злость, 12 грусть, 13 обида, 14 недовольный, 15 настороженный, 16 страх, 0 без выражения.
+	 */
+	private static final Map<String, int[]> FACES = new java.util.HashMap<>();
+	private static final String[] VOICES = {"спокойно", "радость", "испуг", "вопрос", "ворчит", "злой"};
+
+	private static void emo(String tags, int voice, int face) {
+		for (String t : tags.split(",")) {
+			FACES.put(t.trim(), new int[]{voice, face});
+		}
+	}
+
+	static {
+		// 0 спокойно, 1 радость, 2 испуг, 3 вопрос, 4 ворчит, 5 злой
+		emo("join_first, join_again, join_longtime, player_long_near, mode_bedwars, mode_bedwars_again, mode_skywars, mode_duels, mode_buildbattle, dim_overworld", 1, 9);
+		emo("join_often, player_often", 1, 4);
+		emo("join_quick, afk, watch_build, player_second", 3, 8);
+		emo("player_new, deep, mode_murder, mode_anarchy, dim_nether", 2, 15);
+		emo("player_again", 0, 9);
+		emo("player_always, rain, prison, mode_prison, mode_hungergames", 4, 14);
+		emo("player_crowd, poke, mode_skyblock, dim_end", 0, 6);
+		emo("night", 0, 3);
+		emo("thunder, low_hp, mob_seen", 2, 16);
+		emo("high", 2, 6);
+		emo("hungry", 4, 12);
+		emo("death", 0, 12);
+		emo("death_often, poke_hit", 4, 13);
+		emo("mob_gone", 1, 10);
+	}
 
 	public static String moodFor(String tag) {
-		return MOODS.getOrDefault(tag, "спокойно");
+		int[] e = FACES.get(tag);
+		return e == null ? "спокойно" : VOICES[e[0]];
+	}
+
+	/** Выражение лица для тега (0 — без выражения). */
+	public static int faceFor(String tag) {
+		int[] e = FACES.get(tag);
+		return e == null ? 0 : e[1];
 	}
 }
