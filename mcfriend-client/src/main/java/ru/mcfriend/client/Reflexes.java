@@ -8,7 +8,15 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.EndermanEntity;
+import net.minecraft.entity.passive.AnimalEntity;
+import net.minecraft.entity.passive.CatEntity;
+import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.entity.passive.OcelotEntity;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.passive.WanderingTraderEntity;
+import net.minecraft.entity.passive.WolfEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.mob.ZombifiedPiglinEntity;
@@ -24,7 +32,7 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class Reflexes {
 	public enum Mode {
-		FOLLOW, HIDE, WATCH
+		FOLLOW, HIDE, WATCH, INSPECT
 	}
 
 	/** Что Боря должен делать сейчас. */
@@ -90,6 +98,91 @@ public final class Reflexes {
 	private Mode last = Mode.FOLLOW;
 	private int lookAt;
 	private boolean shyDone;
+
+	// осмотр животных и жителей: подходит, приседает, смотрит и говорит
+	private static final long INSPECT_FOR_MS = 11000;
+	private static final long INSPECT_COOLDOWN_MS = 60000;
+	private LivingEntity inspect;
+	private long inspectUntilMs;
+	private long inspectCooldownMs;
+	private boolean inspectSaid;
+	private int inspectScanAt;
+	private final java.util.LinkedHashSet<java.util.UUID> inspected = new java.util.LinkedHashSet<>();
+
+	private static String inspectTag(LivingEntity e) {
+		if (e instanceof CatEntity || e instanceof OcelotEntity) {
+			return "inspect_cat";
+		}
+		if (e instanceof WolfEntity) {
+			return "inspect_dog";
+		}
+		if (e instanceof VillagerEntity || e instanceof WanderingTraderEntity) {
+			return "inspect_villager";
+		}
+		if (e instanceof IronGolemEntity) {
+			return "inspect_golem";
+		}
+		if (e instanceof AnimalEntity) {
+			return "inspect_animal";
+		}
+		return "inspect_other";
+	}
+
+	/** Выбрать, кого осмотреть, и вести осмотр. Возвращает true, пока осмотр идёт. */
+	private boolean inspecting(MinecraftClient mc, BoryaEntity b, ClientPlayerEntity p, boolean walking, long nowMs, int age, Plan plan) {
+		if (!BoryaOnServers.config.inspectMobs) {
+			return false;
+		}
+		if (inspect != null && (nowMs > inspectUntilMs || !inspect.isAlive() || inspect.isRemoved() || inspect.squaredDistanceTo(p) > 196.0)) {
+			inspect = null;
+			inspectCooldownMs = nowMs + INSPECT_COOLDOWN_MS;
+		}
+		if (inspect == null) {
+			if (nowMs < inspectCooldownMs || age < inspectScanAt || b.squaredDistanceTo(p) > 64.0) {
+				return false;
+			}
+			inspectScanAt = age + 20;
+			LivingEntity best = null;
+			double bestD = 49.0;
+			for (MobEntity e : mc.world.getEntitiesByClass(MobEntity.class, b.getBoundingBox().expand(7.0), m -> m != b && m.isAlive() && !(m instanceof Monster))) {
+				if (inspected.contains(e.getUuid()) || e.isBaby() && !(e instanceof AnimalEntity) || e.squaredDistanceTo(p) > 144.0) {
+					continue;
+				}
+				double d = e.squaredDistanceTo(b);
+				if (d < bestD) {
+					best = e;
+					bestD = d;
+				}
+			}
+			if (best == null) {
+				return false;
+			}
+			inspect = best;
+			inspectUntilMs = nowMs + INSPECT_FOR_MS;
+			inspectSaid = false;
+			inspected.add(best.getUuid());
+			while (inspected.size() > 60) {
+				inspected.remove(inspected.iterator().next());
+			}
+		}
+		plan.mode = Mode.INSPECT;
+		Vec3d to = b.getPos().subtract(inspect.getPos());
+		to = new Vec3d(to.x, 0, to.z);
+		if (to.lengthSquared() < 0.01) {
+			to = new Vec3d(1, 0, 0);
+		}
+		plan.spot = inspect.getPos().add(to.normalize().multiply(1.9));
+		boolean near = b.getPos().distanceTo(plan.spot) <= 1.6;
+		plan.crouch = near && !walking;
+		if (plan.crouch && !inspectSaid) {
+			inspectSaid = true;
+			Session s = BoryaOnServers.session();
+			if (s != null) {
+				s.speak(inspectTag(inspect), 1, Map.of("mob", inspect.getName().getString()));
+			}
+		}
+		return true;
+	}
 
 	public Plan tick(MinecraftClient mc, BoryaEntity b, ClientPlayerEntity p, boolean walking) {
 		ClientWorld world = mc.world;
@@ -182,6 +275,7 @@ public final class Reflexes {
 			plan.crouch = b.getPos().distanceTo(watchSpot) <= 1.6 && !walking;
 		} else {
 			watchSpot = null;
+			inspecting(mc, b, p, walking, nowMs, age, plan);
 		}
 
 		// ---- взгляд и реплики при смене состояния ----
@@ -206,11 +300,13 @@ public final class Reflexes {
 			lookAt = age + 5;
 			if (plan.mode == Mode.HIDE && threat != null) {
 				b.eyes().смотреть(threat);
+			} else if (plan.mode == Mode.INSPECT && inspect != null) {
+				b.eyes().смотреть(inspect);
 			} else if (plan.mode == Mode.WATCH && lastWorkPos != null) {
 				b.eyes().смотреть(lastWorkPos, false);
 			}
 		}
-		if (plan.mode == Mode.FOLLOW && age >= lookAt) {
+		if (plan.mode == Mode.FOLLOW && age >= lookAt && BoryaOnServers.config.lookAtPlayer) {
 			lookAt = age + 4;
 			// обычное поведение: смотрит на тебя, когда ты рядом; изредка отводит взгляд
 			if (b.squaredDistanceTo(p) < 144.0) {
@@ -228,6 +324,7 @@ public final class Reflexes {
 
 	public void reset(BoryaEntity b) {
 		threat = null;
+		inspect = null;
 		watchSpot = null;
 		last = Mode.FOLLOW;
 		hidSaid = false;

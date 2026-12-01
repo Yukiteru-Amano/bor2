@@ -122,6 +122,9 @@ public final class LineBook {
 		emo("death", 0, 12);
 		emo("death_often, poke_hit", 4, 13);
 		emo("mob_gone", 1, 10);
+		emo("inspect_cat, inspect_dog", 1, 9);
+		emo("inspect_animal, inspect_villager, inspect_other", 3, 8);
+		emo("inspect_golem", 2, 6);
 		emo("shy_new", 2, 15);
 		emo("shy_done", 1, 10);
 		emo("host_aternos, host_aternos_again, host_free, host_free_again, host_ip, host_local, host_big, host_big_again", 3, 8);

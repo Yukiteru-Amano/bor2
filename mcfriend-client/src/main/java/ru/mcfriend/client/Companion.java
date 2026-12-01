@@ -109,6 +109,7 @@ public final class Companion {
 			return;
 		}
 		despawn();
+		eyesLocal = BoryaOnServers.config.localFace;
 		BoryaEntity b = new BoryaEntity(ModEntities.BORYA, w);
 		placeNear(b, p, 2.5);
 		w.addEntity(b);
