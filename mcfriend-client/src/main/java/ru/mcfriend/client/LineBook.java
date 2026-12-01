@@ -129,6 +129,14 @@ public final class LineBook {
 		emo("swim_out", 4, 13);
 		emo("rain_over", 1, 10);
 		emo("stared", 4, 3);
+		emo("lightning, creeper_fuse", 2, 16);
+		emo("sleep_start", 0, 2);
+		emo("sleep_wake, flower_other", 1, 9);
+		emo("left_behind", 4, 13);
+		emo("item_diamond, item_emerald, item_golden_apple, item_ender_pearl, item_amethyst_shard, item_wind_charge", 1, 9);
+		emo("item_ancient_debris, item_netherite_scrap, item_netherite_ingot, item_elytra, item_nether_star, item_dragon_egg, item_trident, item_heart_of_the_sea, item_beacon, item_enchanted_golden_apple, item_totem_of_undying, item_echo_shard, item_disc_fragment_5, item_music_disc_pigstep, item_sniffer_egg, item_shulker_box", 1, 6);
+		emo("flower_dandelion, flower_poppy, flower_blue_orchid, flower_allium, flower_azure_bluet, flower_red_tulip, flower_orange_tulip, flower_white_tulip, flower_pink_tulip, flower_oxeye_daisy, flower_cornflower, flower_lily_of_the_valley, flower_sunflower, flower_lilac, flower_rose_bush, flower_peony, flower_torchflower, flower_pitcher_plant", 1, 9);
+		emo("flower_wither_rose", 2, 15);
 		emo("shy_new", 2, 15);
 		emo("shy_done", 1, 10);
 		emo("host_aternos, host_aternos_again, host_free, host_free_again, host_ip, host_local, host_big, host_big_again", 3, 8);

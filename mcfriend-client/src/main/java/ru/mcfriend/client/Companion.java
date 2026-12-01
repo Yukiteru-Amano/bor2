@@ -71,6 +71,7 @@ public final class Companion {
 	private int idleStreak;
 	private final Reflexes reflexes = new Reflexes();
 	private boolean crouchNow;
+	private long leftBehindMs;
 	private Vec3d lastTickPos = Vec3d.ZERO;
 	private int diagLines;
 	private boolean helpedSaid;
@@ -165,6 +166,14 @@ public final class Companion {
 			resetEngine(b);
 			placeNear(b, p, 2.5);
 			vy = 0;
+			long nowMs = System.currentTimeMillis();
+			if (nowMs - leftBehindMs > 90000) {
+				leftBehindMs = nowMs;
+				Session s = BoryaOnServers.session();
+				if (s != null && dist > TELEPORT_FROM) {
+					s.speak("left_behind", 1, java.util.Map.of());
+				}
+			}
 			return;
 		}
 

@@ -50,9 +50,11 @@ public final class Watcher {
 	private long highAt = -100000;
 	private String lastDimension = "";
 	private long idleAt;
+	private final Events events;
 
 	public Watcher(Session session, long now) {
 		this.session = session;
+		this.events = new Events(session);
 		this.idleAt = now + 20L * 60;
 	}
 
@@ -72,6 +74,7 @@ public final class Watcher {
 			scanSelf(world, me, now);
 		}
 		deathWatch(mc, me, now);
+		events.tick(mc, now);
 
 		if (now >= idleAt) {
 			idleAt = now + 20L * (cfg.idleMinSeconds + session.random().nextInt(Math.max(1, cfg.idleMaxSeconds - cfg.idleMinSeconds)));
