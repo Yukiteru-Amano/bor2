@@ -5,7 +5,9 @@
 	"client": [
 		"NetworkGuard",
 		"InteractGuard",
-		"LivingEntityAccess"
+		"LivingEntityAccess",
+		"EntityAuthority",
+		"LivingEntityAuthority"
 	],
 	"injectors": {
 		"defaultRequire": 1
