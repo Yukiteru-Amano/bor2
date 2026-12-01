@@ -68,6 +68,12 @@ public final class Companion {
 	private int lastOrder = -1000;
 	private BlockPos lastGoal;
 	private int noRoute;
+	private Vec3d watchPos = Vec3d.ZERO;
+	private int watchAge;
+	private int idleStreak;
+	private Vec3d lastTickPos = Vec3d.ZERO;
+	private int diagLines;
+	private boolean helpedSaid;
 
 	/** Это наш клиентский Боря? (нужно, чтобы не дать игроку «ударить» его через сервер) */
 	public static boolean isOurs(Entity e) {
@@ -226,6 +232,49 @@ public final class Companion {
 		b.forwardSpeed *= 0.98f;
 		b.travel(new Vec3d(b.sidewaysSpeed, b.upwardSpeed, b.forwardSpeed));
 		b.fallDistance = 0;
+
+		// если ты далеко, а он стоит на месте больше 2 секунд, подключаем простой ходок (хотя бы пойдёт и с анимацией)
+		Vec3d now = b.getPos();
+		if (dist > FOLLOW_FAR && now.squaredDistanceTo(lastTickPos) < 0.0001) {
+			idleStreak++;
+		} else {
+			idleStreak = 0;
+		}
+		lastTickPos = now;
+		if (idleStreak > 40) {
+			if (!helpedSaid) {
+				helpedSaid = true;
+				BoryaOnServers.LOG.warn("Оригинальный движок не двигает Борю, помогаю простым ходом (см. диагностику выше)");
+			}
+			simpleTick(mc, p);
+		}
+		// диагностика: раз в 5 секунд, пока он далеко (не больше 40 строк за запуск)
+		if (dist > FOLLOW_FAR && b.age % 100 == 0 && diagLines < 40) {
+			diagLines++;
+			Route r = b.getRoute();
+			BoryaOnServers.LOG.info(
+					"диагностика: далеко {} бл; цель {}; идёт={}; маршрут {}/{}; думает={}; на земле={}; скорость атрибута={}; вперёд={}; скорость тела={}; ИИ выкл={}",
+					(int) dist, lastGoal == null ? "нет" : lastGoal.toShortString(), walkingNow(b),
+					b.getStep(), r == null ? -1 : r.size(), b.pondering(), b.isOnGround(),
+					String.format("%.3f", b.getMovementSpeed()), String.format("%.3f", b.forwardSpeed),
+					String.format("%.3f", b.getVelocity().horizontalLength()), b.isAiDisabled());
+		}
+
+		// сторожок: ты далеко, а он почти не двигается (яма, вода, дерево): движок застрял, ставим его рядом с тобой
+		Vec3d pos = b.getPos();
+		if (dist <= FOLLOW_FAR || pos.squaredDistanceTo(watchPos) > 1.0) {
+			watchPos = pos;
+			watchAge = b.age;
+		} else if (b.age - watchAge > 120) {
+			BoryaOnServers.LOG.warn("Боря застрял в {} (ты в {} блоках), ставлю рядом с тобой", b.getBlockPos().toShortString(), (int) dist);
+			resetEngine(b);
+			lastGoal = null;
+			placeNear(b, p, 3.0);
+			vy = 0;
+			watchPos = b.getPos();
+			watchAge = b.age;
+			return;
+		}
 
 		// дороги нет слишком долго: подтянемся простым способом, чтобы не бросать тебя
 		if (dist > FOLLOW_FAR && !walkingNow(b) && !b.pondering()) {

@@ -52,6 +52,10 @@ public final class Voice {
 		if (busy() && (priority == 0 || (priority == 1 && queue.size() >= 2))) {
 			return false;
 		}
+		// очередь не должна расти без конца даже у важных реплик (иначе он говорит давно прошедшее)
+		if (queue.size() >= 4) {
+			return false;
+		}
 		for (String part : split(text)) {
 			int ticks = Math.max(24, Math.min(240, 10 + Math.round(part.length() * 3.2f)));
 			queue.add(new Chunk(part, mood, ticks));

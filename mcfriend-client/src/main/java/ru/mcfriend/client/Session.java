@@ -28,6 +28,7 @@ public final class Session {
 	private boolean greeted;
 	private boolean realBoryaHere;
 	private long saveAt = -1;
+	private long pokeAllowedAt;
 
 	public Session(String serverKey, String serverName) {
 		this.serverKey = serverKey;
@@ -181,9 +182,10 @@ public final class Session {
 	}
 
 	public void poke(boolean hit) {
-		if (!companion.present()) {
-			return;
+		if (!companion.present() || ticks < pokeAllowedAt || voice.busy()) {
+			return; // зажатая кнопка мыши шлёт удары каждые несколько тиков: отвечаем не чаще раза в 3 секунды
 		}
+		pokeAllowedAt = ticks + 60;
 		speak(hit ? "poke_hit" : "poke", 2, Map.of());
 	}
 
