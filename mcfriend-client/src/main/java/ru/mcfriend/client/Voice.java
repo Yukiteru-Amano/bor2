@@ -117,22 +117,29 @@ public final class Voice {
 		}
 	}
 
-	/** Лицо во время реплики. */
-	private void showFace(BoryaEntity b, int face, int ticks) {
-		if (FACE_START == null || !Companion.eyesLocal) {
-			return;
+	/** Запустить выражение лица на заданное время. Работает и вне реплик (для плавания, дождя и т. п.). */
+	public static boolean playFace(BoryaEntity b, int face, float secs) {
+		if (FACE_START == null || !Companion.eyesLocal || face == 0) {
+			return false;
 		}
 		try {
-			if (face == 0 || b.eyes().выходкаСейчас() == face) {
-				return;
-			}
-			FACE_START.invoke(b.eyes(), face, ticks / 20.0f);
+			FACE_START.invoke(b.eyes(), face, secs);
 			if (FACE_FROM_LINE != null) {
 				FACE_FROM_LINE.setBoolean(b.eyes(), true);
 			}
-			faceNow = face;
+			return true;
 		} catch (Throwable ignored) {
-			// лицо — украшение, из-за него реплика не должна пропасть
+			return false; // лицо — украшение, из-за него ничего не должно ломаться
+		}
+	}
+
+	/** Лицо во время реплики. */
+	private void showFace(BoryaEntity b, int face, int ticks) {
+		if (face == 0 || b.eyes().выходкаСейчас() == face) {
+			return;
+		}
+		if (playFace(b, face, ticks / 20.0f)) {
+			faceNow = face;
 		}
 	}
 

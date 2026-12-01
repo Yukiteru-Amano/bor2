@@ -20,7 +20,9 @@ import net.minecraft.entity.passive.WolfEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.mob.ZombifiedPiglinEntity;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 /**
@@ -32,7 +34,7 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class Reflexes {
 	public enum Mode {
-		FOLLOW, HIDE, WATCH, INSPECT
+		FOLLOW, HIDE, WATCH, INSPECT, SHELTER
 	}
 
 	/** Что Боря должен делать сейчас. */
@@ -98,6 +100,128 @@ public final class Reflexes {
 	private Mode last = Mode.FOLLOW;
 	private int lookAt;
 	private boolean shyDone;
+
+	// дождь: ищет сухое место под крышей, пока ты стоишь на месте
+	private BlockPos shelter;
+	private long shelterGiveUp;
+	private long shelterCool;
+	private int shelterScanAt;
+	private boolean shelterArrived;
+	private Vec3d pRef;
+	private long stillSince;
+
+	private boolean sheltering(MinecraftClient mc, BoryaEntity b, ClientPlayerEntity p, boolean walking, long nowMs, int age, Plan plan) {
+		ClientWorld w = mc.world;
+		Vec3d pp = p.getPos();
+		if (pRef == null || pp.squaredDistanceTo(pRef) > 0.04) {
+			pRef = pp;
+			stillSince = nowMs;
+		}
+		Session s = BoryaOnServers.session();
+		boolean rain = BoryaOnServers.config.rainShelter && w.isRaining() && !b.isTouchingWater();
+		if (!rain) {
+			if (shelter != null && shelterArrived && s != null) {
+				s.speak("rain_over", 0, Map.of());
+			}
+			shelter = null;
+			return false;
+		}
+		BlockPos here = b.getBlockPos();
+		if (shelter == null) {
+			if (!w.hasRain(here.up()) || nowMs - stillSince < 3000 || nowMs < shelterCool || age < shelterScanAt) {
+				return false;
+			}
+			shelterScanAt = age + 20;
+			BlockPos best = null;
+			double bestScore = Double.MAX_VALUE;
+			BlockPos pb = p.getBlockPos();
+			for (int dx = -10; dx <= 10; dx++) {
+				for (int dz = -10; dz <= 10; dz++) {
+					for (int dy = -2; dy <= 2; dy++) {
+						BlockPos c = here.add(dx, dy, dz);
+						if (c.getSquaredDistance(pb) > 196.0) {
+							continue;
+						}
+						BlockPos up = c.up();
+						BlockPos down = c.down();
+						if (!w.getBlockState(c).getCollisionShape(w, c).isEmpty() || !w.getBlockState(up).getCollisionShape(w, up).isEmpty()
+								|| !w.getFluidState(c).isEmpty() || !w.getBlockState(down).isSideSolidFullSquare(w, down, Direction.UP)
+								|| w.hasRain(up)) {
+							continue;
+						}
+						double score = Math.sqrt(c.getSquaredDistance(here)) + 0.5 * Math.sqrt(c.getSquaredDistance(pb));
+						if (score < bestScore) {
+							bestScore = score;
+							best = c;
+						}
+					}
+				}
+			}
+			if (best == null) {
+				shelterCool = nowMs + 30000;
+				return false;
+			}
+			shelter = best;
+			shelterArrived = false;
+			shelterGiveUp = nowMs + 25000;
+			if (s != null) {
+				s.speak("rain_shelter", 1, Map.of());
+			}
+			Voice.playFace(b, 14, 4.0f);
+		}
+		Vec3d spot = Vec3d.ofBottomCenter(shelter);
+		boolean arrivedNow = b.getPos().distanceTo(spot) <= 1.4;
+		if (!arrivedNow && nowMs > shelterGiveUp && !shelterArrived) {
+			shelter = null;
+			shelterCool = nowMs + 60000;
+			return false;
+		}
+		// ты ушёл далеко от этого места: Боря не отстаёт
+		if (pp.distanceTo(spot) > 9.0 && nowMs - stillSince < 1500) {
+			shelter = null;
+			shelterCool = nowMs + 20000;
+			return false;
+		}
+		plan.mode = Mode.SHELTER;
+		plan.spot = spot;
+		if (arrivedNow && !shelterArrived) {
+			shelterArrived = true;
+			Voice.playFace(b, 14, 5.0f);
+			if (s != null) {
+				s.speak("rain_shelter_in", 1, Map.of());
+			}
+		}
+		return true;
+	}
+
+	// вода: заходит в воду нехотя, с недовольным лицом
+	private boolean inWater;
+	private long waterSince;
+	private long waterCool;
+	private int waterFaceAt;
+
+	private void water(BoryaEntity b, long nowMs, int age) {
+		boolean wet = b.isTouchingWater();
+		Session s = BoryaOnServers.session();
+		if (wet && !inWater) {
+			inWater = true;
+			waterSince = nowMs;
+			if (nowMs >= waterCool && s != null) {
+				waterCool = nowMs + 20000;
+				s.speak("swim_in", 1, Map.of());
+			}
+		}
+		if (wet && age >= waterFaceAt) {
+			waterFaceAt = age + 50;
+			Voice.playFace(b, 14, 3.0f);
+		}
+		if (!wet && inWater) {
+			inWater = false;
+			if (nowMs - waterSince > 1500 && s != null) {
+				s.speak("swim_out", 0, Map.of());
+			}
+		}
+	}
 
 	// осмотр животных и жителей: подходит, приседает, смотрит и говорит
 	private static final long INSPECT_FOR_MS = 11000;
@@ -273,10 +397,13 @@ public final class Reflexes {
 			}
 			plan.spot = watchSpot;
 			plan.crouch = b.getPos().distanceTo(watchSpot) <= 1.6 && !walking;
+		} else if (sheltering(mc, b, p, walking, nowMs, age, plan)) {
+			watchSpot = null;
 		} else {
 			watchSpot = null;
 			inspecting(mc, b, p, walking, nowMs, age, plan);
 		}
+		water(b, nowMs, age);
 
 		// ---- взгляд и реплики при смене состояния ----
 		boolean wasShy = shyDone;
@@ -300,6 +427,8 @@ public final class Reflexes {
 			lookAt = age + 5;
 			if (plan.mode == Mode.HIDE && threat != null) {
 				b.eyes().смотреть(threat);
+			} else if (plan.mode == Mode.SHELTER) {
+				b.eyes().смотреть(p);
 			} else if (plan.mode == Mode.INSPECT && inspect != null) {
 				b.eyes().смотреть(inspect);
 			} else if (plan.mode == Mode.WATCH && lastWorkPos != null) {
@@ -324,6 +453,8 @@ public final class Reflexes {
 
 	public void reset(BoryaEntity b) {
 		threat = null;
+		shelter = null;
+		inWater = false;
 		inspect = null;
 		watchSpot = null;
 		last = Mode.FOLLOW;

@@ -29,6 +29,8 @@ public final class Config {
 	public boolean lookAtPlayer = true;
 	/** Боря подходит осмотреть животных и жителей и присаживается рядом. */
 	public boolean inspectMobs = true;
+	/** Боря прячется от дождя под крышу, если ты стоишь на месте. */
+	public boolean rainShelter = true;
 	/** Радиус, в котором считаем игрока «увиденным». */
 	public int seeRadius = 40;
 
