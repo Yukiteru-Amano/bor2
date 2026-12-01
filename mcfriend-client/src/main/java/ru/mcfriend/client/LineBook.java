@@ -98,7 +98,7 @@ public final class LineBook {
 			Map.entry("join_quick", "вопрос"), Map.entry("join_longtime", "радость"),
 			Map.entry("player_new", "вопрос"), Map.entry("player_always", "ворчит"), Map.entry("player_often", "вопрос"),
 			Map.entry("thunder", "испуг"), Map.entry("low_hp", "испуг"), Map.entry("dim_nether", "испуг"),
-			Map.entry("poke_hit", "ворчит"), Map.entry("death_often", "ворчит"), Map.entry("afk", "вопрос"),
+			Map.entry("poke_hit", "ворчит"), Map.entry("mob_seen", "испуг"), Map.entry("death_often", "ворчит"), Map.entry("afk", "вопрос"),
 			Map.entry("mode_bedwars", "радость"), Map.entry("mode_skywars", "радость"), Map.entry("mode_duels", "радость"));
 
 	public static String moodFor(String tag) {

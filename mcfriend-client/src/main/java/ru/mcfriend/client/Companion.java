@@ -14,6 +14,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.MovementType;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -27,7 +28,7 @@ import net.minecraft.util.math.Vec3d;
 public final class Companion {
 	private static final double FOLLOW_NEAR = 3.2;
 	private static final double FOLLOW_FAR = 5.5;
-	private static final double SPRINT_FROM = 9.0;
+	private static final double SPRINT_FROM = 6.0;
 	private static final double TELEPORT_FROM = 26.0;
 
 	private static BoryaEntity current;
@@ -68,6 +69,8 @@ public final class Companion {
 	private Vec3d watchPos = Vec3d.ZERO;
 	private int watchAge;
 	private int idleStreak;
+	private final Reflexes reflexes = new Reflexes();
+	private boolean crouchNow;
 	private Vec3d lastTickPos = Vec3d.ZERO;
 	private int diagLines;
 	private boolean helpedSaid;
@@ -105,6 +108,8 @@ public final class Companion {
 	}
 
 	public void despawn() {
+		reflexes.reset(borya);
+		crouchNow = false;
 		if (borya != null) {
 			try {
 				if (!borya.isRemoved() && world != null) {
@@ -175,29 +180,48 @@ public final class Companion {
 		int age = b.age;
 		boolean walking = walkingNow(b);
 
-		// «догоняет»: тот же флаг, по которому оригинальный Боря бежит за хозяином
-		b.догоняет(dist > SPRINT_FROM);
-
+		Reflexes.Plan plan = reflexes.tick(mc, b, p, walking);
 		BlockPos foot = p.getBlockPos();
-		if (dist > FOLLOW_FAR) {
+		if (plan.mode != Reflexes.Mode.FOLLOW) {
+			// прячется от врага или смотрит, как ты строишь: идём в нужную точку и приседаем
+			b.догоняет(plan.run);
 			calm = 0;
-			boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 36.0;
-			if ((!walking && age - lastOrder > 10) || (stale && age - lastOrder > 30)) {
-				order(b, mc, foot);
+			if (plan.spot != null) {
+				BlockPos cell = BlockPos.ofFloored(plan.spot);
+				double toSpot = b.getPos().distanceTo(plan.spot);
+				boolean farFromGoal = lastGoal == null || lastGoal.getSquaredDistance(cell) > 2.25;
+				if (toSpot > 1.2 && farFromGoal && age - lastOrder > 10) {
+					order(b, mc, cell);
+				} else if (toSpot <= 1.2 && walking) {
+					resetEngine(b);
+					lastGoal = null;
+				}
 			}
-		} else if (dist < FOLLOW_NEAR && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
-			// подошли достаточно близко: хватит идти
-			resetEngine(b);
-			lastGoal = null;
-		} else if (!walking) {
-			calm++;
-			if (calm > 80 + b.getRandom().nextInt(160)) {
+		} else {
+			// «догоняет»: тот же флаг, по которому оригинальный Боря бежит за хозяином (и подпрыгивает на бегу)
+			b.догоняет(dist > SPRINT_FROM);
+
+			if (dist > FOLLOW_FAR) {
 				calm = 0;
-				double a = b.getRandom().nextDouble() * Math.PI * 2;
-				double r = 2.0 + b.getRandom().nextDouble() * 2.5;
-				order(b, mc, BlockPos.ofFloored(p.getX() + Math.cos(a) * r, p.getY(), p.getZ() + Math.sin(a) * r));
+				boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 36.0;
+				if ((!walking && age - lastOrder > 10) || (stale && age - lastOrder > 30)) {
+					order(b, mc, foot);
+				}
+			} else if (dist < FOLLOW_NEAR && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
+				// подошли достаточно близко: хватит идти
+				resetEngine(b);
+				lastGoal = null;
+			} else if (!walking) {
+				calm++;
+				if (calm > 80 + b.getRandom().nextInt(160)) {
+					calm = 0;
+					double a = b.getRandom().nextDouble() * Math.PI * 2;
+					double r = 2.0 + b.getRandom().nextDouble() * 2.5;
+					order(b, mc, BlockPos.ofFloored(p.getX() + Math.cos(a) * r, p.getY(), p.getZ() + Math.sin(a) * r));
+				}
 			}
 		}
+		applyCrouch(b, plan.crouch);
 
 		// сам движок ходьбы (поиск пути, выбор хода, прыжки, вода)
 		WALKER_TICK.invoke(b);
@@ -259,6 +283,21 @@ public final class Companion {
 			}
 		} else {
 			noRoute = 0;
+		}
+	}
+
+	/** Присесть/встать. Позу на сервере ставит WalkerEntity, на клиенте этого не происходит, поэтому ставим сами. */
+	private void applyCrouch(BoryaEntity b, boolean want) {
+		if (want != crouchNow) {
+			crouchNow = want;
+			b.присесть(want);
+		}
+		EntityPose now = b.getPose();
+		if (now == EntityPose.STANDING || now == EntityPose.CROUCHING) {
+			EntityPose target = want ? EntityPose.CROUCHING : EntityPose.STANDING;
+			if (now != target) {
+				b.setPose(target);
+			}
 		}
 	}
 
