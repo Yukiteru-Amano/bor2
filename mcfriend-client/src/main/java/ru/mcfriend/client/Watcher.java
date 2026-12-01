@@ -189,6 +189,9 @@ public final class Watcher {
 				nearSecs.put(nick, 1);
 				longNearSaid.remove(nick);
 				pr.meetings++;
+				if (pr.meetings == 1) {
+					Reflexes.shyOf(other, nearNow.size());
+				}
 				reactToMeeting(nick, pr);
 				session.saveSoon();
 			} else if (secs >= 200 && longNearSaid.add(nick)) {

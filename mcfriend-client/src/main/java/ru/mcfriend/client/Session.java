@@ -178,7 +178,45 @@ public final class Session {
 		} else {
 			tag = "join_again";
 		}
+		// у особых серверов (aternos, бесплатные хосты, голый IP, большие проекты) свои реплики; иногда всё же обычное приветствие
+		String kind = hostKind(serverKey);
+		if (kind != null && random.nextInt(10) < 7) {
+			String hostTag = "host_" + kind + (previousVisits > 0 && BoryaOnServers.lines.has("host_" + kind + "_again") ? "_again" : "");
+			if (BoryaOnServers.lines.has(hostTag)) {
+				tag = hostTag;
+			}
+		}
 		speak(tag, 2, Map.of("days", String.valueOf(daysAway)));
+	}
+
+	/** Что за сервер по адресу: aternos / free / ip / local / big / null (обычный). */
+	static String hostKind(String key) {
+		String k = key == null ? "" : key.toLowerCase();
+		if (k.equals("lan") || k.equals("singleplayer")) {
+			return null;
+		}
+		if (k.contains("aternos")) {
+			return "aternos";
+		}
+		for (String f : new String[]{"minehut", "falixsrv", "joinmc.link", "playit.gg", "ploudos", "freemcserver", "server.pro", "serv.gs",
+				"meinserver.host", "mc-host24", "magmanode", "shockbyte.net", "bedrockhost", "exaroton", "sparkedhost", "ngrok", "radmin", "hamachi"}) {
+			if (k.contains(f)) {
+				return "free";
+			}
+		}
+		if (k.equals("localhost") || k.startsWith("127.") || k.startsWith("192.168.") || k.startsWith("10.") || k.startsWith("172.16.")) {
+			return "local";
+		}
+		if (k.matches("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?$")) {
+			return "ip";
+		}
+		for (String f : new String[]{"hypixel", "cubecraft", "mineplex", "funtime", "spookytime", "holyworld", "reallyworld", "mineland",
+				"vimeworld", "cristalix", "sunrise", "mc.hypixel", "2b2t", "minecraft.menu", "dexland", "jartex", "pvp.land", "lifeboat"}) {
+			if (k.contains(f)) {
+				return "big";
+			}
+		}
+		return null;
 	}
 
 	public void poke(boolean hit) {

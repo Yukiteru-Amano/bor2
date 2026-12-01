@@ -7,6 +7,7 @@ import net.donila.friend.entity.BoryaEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
@@ -59,8 +60,27 @@ public final class Reflexes {
 		}
 	}
 
+	// стеснение: Боря прячется за тобой от НОВОГО игрока
+	private static Entity shyTarget;
+	private static long shyUntilMs;
+	private static long shyCooldownMs;
+	private static final long SHY_FOR_MS = 9000;
+	private static final long SHY_COOLDOWN_MS = 90000;
+
+	/** Вызывается, когда рядом впервые увидели незнакомого игрока. */
+	public static void shyOf(Entity other, int playersNear) {
+		long now = System.currentTimeMillis();
+		if (playersNear > 3 || now < shyCooldownMs || Math.random() < 0.25) {
+			return; // в лобби с толпой не прячемся, а то будет сидеть за тобой весь день
+		}
+		shyTarget = other;
+		shyUntilMs = now + SHY_FOR_MS;
+		shyCooldownMs = now + SHY_COOLDOWN_MS;
+	}
+
 	private final Plan plan = new Plan();
-	private MobEntity threat;
+	private Entity threat;
+	private boolean threatShy;
 	private int threatSeenAge = -1000;
 	private int scanAt;
 	private boolean hidSaid;
@@ -69,6 +89,7 @@ public final class Reflexes {
 	private long boredUntil;
 	private Mode last = Mode.FOLLOW;
 	private int lookAt;
+	private boolean shyDone;
 
 	public Plan tick(MinecraftClient mc, BoryaEntity b, ClientPlayerEntity p, boolean walking) {
 		ClientWorld world = mc.world;
@@ -98,8 +119,21 @@ public final class Reflexes {
 			}
 			if (best != null) {
 				threat = best;
+				threatShy = false;
 				threatSeenAge = age;
 			}
+		}
+		// ---- стесняется нового игрока ----
+		Entity shyT = shyTarget;
+		boolean shy = shyT != null && nowMs < shyUntilMs && shyT.isAlive() && !shyT.isRemoved() && shyT.squaredDistanceTo(p) < 400.0;
+		if (shy && (threat == null || threatShy || age - threatSeenAge >= THREAT_MEMORY_TICKS)) {
+			threat = shyT;
+			threatShy = true;
+			threatSeenAge = age;
+		} else if (!shy && threatShy) {
+			threat = null;
+			threatShy = false;
+			shyTarget = null;
 		}
 		boolean threatened = threat != null && threat.isAlive() && !threat.isRemoved() && age - threatSeenAge < THREAT_MEMORY_TICKS;
 
@@ -114,9 +148,13 @@ public final class Reflexes {
 			working = false;
 		}
 
+		if (plan.mode == Mode.FOLLOW && last != Mode.HIDE) {
+			shyDone = false;
+		}
 		if (threatened) {
+			shyDone = threatShy;
 			plan.mode = Mode.HIDE;
-			plan.run = true;
+			plan.run = !threatShy;
 			Vec3d pp = p.getPos();
 			Vec3d away = new Vec3d(pp.x - threat.getX(), 0, pp.z - threat.getZ());
 			if (away.lengthSquared() < 0.01) {
@@ -147,16 +185,17 @@ public final class Reflexes {
 		}
 
 		// ---- взгляд и реплики при смене состояния ----
+		boolean wasShy = shyDone;
 		if (plan.mode != last) {
 			Session s = BoryaOnServers.session();
 			if (plan.mode == Mode.HIDE && s != null && !hidSaid) {
 				hidSaid = true;
-				s.speak("mob_seen", 1, Map.of());
+				s.speak(threatShy ? "shy_new" : "mob_seen", 1, Map.of());
 			} else if (plan.mode == Mode.WATCH && s != null && b.getRandom().nextInt(2) == 0) {
 				s.speak("watch_build", 0, Map.of());
 			} else if (last == Mode.HIDE && plan.mode == Mode.FOLLOW && s != null) {
 				hidSaid = false;
-				s.speak("mob_gone", 0, Map.of());
+				s.speak(wasShy ? "shy_done" : "mob_gone", 0, Map.of());
 			}
 			if (plan.mode == Mode.FOLLOW) {
 				b.eyes().отпустить();

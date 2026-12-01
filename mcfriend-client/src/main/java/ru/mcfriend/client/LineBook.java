@@ -122,6 +122,9 @@ public final class LineBook {
 		emo("death", 0, 12);
 		emo("death_often, poke_hit", 4, 13);
 		emo("mob_gone", 1, 10);
+		emo("shy_new", 2, 15);
+		emo("shy_done", 1, 10);
+		emo("host_aternos, host_aternos_again, host_free, host_free_again, host_ip, host_local, host_big, host_big_again", 3, 8);
 	}
 
 	public static String moodFor(String tag) {
@@ -133,5 +136,37 @@ public final class LineBook {
 	public static int faceFor(String tag) {
 		int[] e = FACES.get(tag);
 		return e == null ? 0 : e[1];
+	}
+
+	private static final Map<String, Integer> FACE_NAMES = Map.ofEntries(
+			Map.entry("радость", 9), Map.entry("грусть", 12), Map.entry("удивление", 6), Map.entry("вопрос", 8),
+			Map.entry("страх", 16), Map.entry("злость", 11), Map.entry("обида", 13), Map.entry("недовольно", 14),
+			Map.entry("настороженно", 15), Map.entry("прищур", 3), Map.entry("кот", 4), Map.entry("спокойно", 0),
+			Map.entry("смелый", 10), Map.entry("вниз", 2));
+
+	private static final java.util.regex.Pattern MARK = java.util.regex.Pattern.compile("~([а-яё]+)~");
+
+	/** Метки лица в тексте реплики: «Что за дешёвый сервер? ~радость~ Ладно, играем!». Превращаем в служебные символы для Voice. */
+	public static String encodeMarks(String text) {
+		java.util.regex.Matcher m = MARK.matcher(text);
+		StringBuilder sb = new StringBuilder();
+		while (m.find()) {
+			Integer id = FACE_NAMES.get(m.group(1));
+			m.appendReplacement(sb, id == null ? "" : ("\uE000" + (char) ('\uE100' + id)));
+		}
+		m.appendTail(sb);
+		return sb.toString();
+	}
+
+	/** Какой голос подходит к выражению лица. */
+	public static String voiceForFace(int face) {
+		return switch (face) {
+			case 9, 4 -> "радость";
+			case 16, 15, 6 -> "испуг";
+			case 8 -> "вопрос";
+			case 14, 13, 12 -> "ворчит";
+			case 11 -> "злой";
+			default -> "спокойно";
+		};
 	}
 }

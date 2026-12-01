@@ -57,9 +57,26 @@ public final class Voice {
 		if (queue.size() >= 4) {
 			return false;
 		}
-		for (String part : split(text)) {
-			int ticks = Math.max(24, Math.min(240, 10 + Math.round(part.length() * 3.2f)));
-			queue.add(new Chunk(part, mood, face, ticks));
+		int curFace = face;
+		String curMood = mood;
+		for (String part : split(LineBook.encodeMarks(text))) {
+			// метка лица действует на это предложение и на все следующие, пока не встретится другая
+			StringBuilder clean = new StringBuilder();
+			for (int i = 0; i < part.length(); i++) {
+				char ch = part.charAt(i);
+				if (ch == '\uE000' && i + 1 < part.length()) {
+					curFace = part.charAt(++i) - '\uE100';
+					curMood = LineBook.voiceForFace(curFace);
+				} else {
+					clean.append(ch);
+				}
+			}
+			String shown = clean.toString().trim();
+			if (shown.isEmpty() || shown.chars().noneMatch(Character::isLetterOrDigit)) {
+				continue;
+			}
+			int ticks = Math.max(24, Math.min(240, 10 + Math.round(shown.length() * 3.2f)));
+			queue.add(new Chunk(shown, curMood, curFace, ticks));
 		}
 		nextAllowed = now + gapTicks;
 		return true;
@@ -75,33 +92,52 @@ public final class Voice {
 		endFace(b);
 	}
 
-	/** Лицо во время реплики: тем же способом, что в оригинале (лицоРеплики / продлитьРеплики / погасить). */
-	private void showFace(BoryaEntity b, int face, int ticks) {
+	// Публичные методы Eyes для лица на клиенте ничего не делают (они серверные), поэтому запускаем выражение приватным начать(...)
+	private static final java.lang.reflect.Method FACE_START = findFaceStart();
+	private static final Field FACE_FROM_LINE = findFaceFlag();
+
+	private static java.lang.reflect.Method findFaceStart() {
 		try {
-			if (face == 0) {
-				endFace(b);
+			java.lang.reflect.Method m = net.donila.friend.face.Eyes.class.getDeclaredMethod("начать", int.class, float.class);
+			m.setAccessible(true);
+			return m;
+		} catch (Throwable t) {
+			BoryaOnServers.LOG.warn("Мимика под реплики недоступна: {}", t.toString());
+			return null;
+		}
+	}
+
+	private static Field findFaceFlag() {
+		try {
+			Field f = net.donila.friend.face.Eyes.class.getDeclaredField("выходкаРеплики");
+			f.setAccessible(true);
+			return f;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/** Лицо во время реплики. */
+	private void showFace(BoryaEntity b, int face, int ticks) {
+		if (FACE_START == null || !Companion.eyesLocal) {
+			return;
+		}
+		try {
+			if (face == 0 || b.eyes().выходкаСейчас() == face) {
 				return;
 			}
-			float secs = ticks / 20.0f;
-			if (b.eyes().выходкаСейчас() == face) {
-				b.eyes().продлитьРеплики(face, secs);
-			} else {
-				b.eyes().лицоРеплики(face, secs);
+			FACE_START.invoke(b.eyes(), face, ticks / 20.0f);
+			if (FACE_FROM_LINE != null) {
+				FACE_FROM_LINE.setBoolean(b.eyes(), true);
 			}
 			faceNow = face;
-		} catch (RuntimeException ignored) {
+		} catch (Throwable ignored) {
 			// лицо — украшение, из-за него реплика не должна пропасть
 		}
 	}
 
 	private void endFace(BoryaEntity b) {
-		if (faceNow != 0) {
-			try {
-				b.eyes().погасить(faceNow);
-			} catch (RuntimeException ignored) {
-			}
-			faceNow = 0;
-		}
+		faceNow = 0; // выражение само вернётся через заданное время
 	}
 
 	public void tick(BoryaEntity b, long now, int gapTicks) {
