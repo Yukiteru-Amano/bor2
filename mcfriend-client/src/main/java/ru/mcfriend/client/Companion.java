@@ -9,9 +9,7 @@ import net.donila.friend.entity.WalkerEntity;
 import net.donila.friend.move.Route;
 import net.donila.friend.move.Terrain;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
-import ru.mcfriend.client.mixin.LivingEntityAccess;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -64,7 +62,6 @@ public final class Companion {
 	private int calm;
 	private int stuck;
 	private Vec3d lastPos = Vec3d.ZERO;
-	private int jumpDelay;
 	private int lastOrder = -1000;
 	private BlockPos lastGoal;
 	private int noRoute;
@@ -184,8 +181,8 @@ public final class Companion {
 		BlockPos foot = p.getBlockPos();
 		if (dist > FOLLOW_FAR) {
 			calm = 0;
-			boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 9.0;
-			if ((!walking && age - lastOrder > 10) || (stale && age - lastOrder > 20)) {
+			boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 36.0;
+			if ((!walking && age - lastOrder > 10) || (stale && age - lastOrder > 30)) {
 				order(b, mc, foot);
 			}
 		} else if (dist < FOLLOW_NEAR && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
@@ -205,32 +202,11 @@ public final class Companion {
 		// сам движок ходьбы (поиск пути, выбор хода, прыжки, вода)
 		WALKER_TICK.invoke(b);
 
-		// то, что на сервере делает ванильный Mob/LivingEntity вокруг этого вызова
+		// то, что на сервере делает ванильный Mob вокруг этого вызова. Сам шаг (гравитация, ходьба, прыжок, вода)
+		// выполняет ваниль в тике сущности: для неё включён EntityAuthority.
 		b.getMoveControl().tick();
 		b.getLookControl().tick();
 		b.getJumpControl().tick();
-		LivingEntityAccess acc = (LivingEntityAccess) b;
-		if (acc.mcfriendClient$jumping()) {
-			double water = b.getFluidHeight(FluidTags.WATER);
-			double lava = b.getFluidHeight(FluidTags.LAVA);
-			boolean inWater = b.isTouchingWater() && water > 0.0;
-			if (inWater && (!b.isOnGround() || water > 0.4)) {
-				acc.mcfriendClient$swimUpward(FluidTags.WATER);
-			} else if (b.isInLava() && lava > 0.0 && (!b.isOnGround() || lava > 0.4)) {
-				acc.mcfriendClient$swimUpward(FluidTags.LAVA);
-			} else if ((b.isOnGround() || (inWater && water <= 0.4)) && jumpDelay == 0) {
-				acc.mcfriendClient$jump();
-				jumpDelay = 10;
-			}
-		} else {
-			jumpDelay = 0;
-		}
-		if (jumpDelay > 0) {
-			jumpDelay--;
-		}
-		b.sidewaysSpeed *= 0.98f;
-		b.forwardSpeed *= 0.98f;
-		b.travel(new Vec3d(b.sidewaysSpeed, b.upwardSpeed, b.forwardSpeed));
 		b.fallDistance = 0;
 
 		// если ты далеко, а он стоит на месте больше 2 секунд, подключаем простой ходок (хотя бы пойдёт и с анимацией)
