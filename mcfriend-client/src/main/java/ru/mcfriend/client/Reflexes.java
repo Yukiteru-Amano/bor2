@@ -194,6 +194,53 @@ public final class Reflexes {
 		return true;
 	}
 
+	private static void lookAtEntity(BoryaEntity b, Entity e) {
+		if (b.eyes().кто() != e) {
+			b.eyes().смотреть(e);
+		}
+	}
+
+	// «ты на него уставился»: через пару секунд смотрит в ответ, секунд через шесть говорит (как Watched и «stare» в оригинале)
+	private int stareCount;
+	private int stareQuiet = 40;
+	private boolean stareSaid;
+	private boolean stareLooked;
+
+	private static boolean staredAt(ClientPlayerEntity p, BoryaEntity b) {
+		Vec3d to = b.getEyePos().subtract(p.getEyePos());
+		double d = to.length();
+		if (d < 0.5 || d > 16.0) {
+			return false;
+		}
+		double cos = p.getRotationVec(1.0f).dotProduct(to.multiply(1.0 / d));
+		double angle = Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, cos))));
+		return angle <= Math.toDegrees(Math.atan2(0.6, d)) && p.canSee(b);
+	}
+
+	private void stare(BoryaEntity b, ClientPlayerEntity p, Plan plan, int age) {
+		Session s = BoryaOnServers.session();
+		if (s == null || plan.mode == Mode.HIDE || plan.mode == Mode.WATCH) {
+			stareCount = Math.max(0, stareCount - 1);
+			return;
+		}
+		stareQuiet = s.talking() ? 0 : Math.min(40, stareQuiet + 1);
+		boolean staring = staredAt(p, b);
+		stareCount = staring && stareQuiet >= 40 ? Math.min(140, stareCount + 1) : Math.max(0, stareCount - 1);
+		if (stareCount >= 40 && !stareLooked) {
+			stareLooked = true;
+			lookAtEntity(b, p);
+			Voice.playFace(b, 3, 3.0f); // прищур, как у оригинала
+		}
+		if (stareCount >= 120 && !stareSaid) {
+			stareSaid = true;
+			s.speak("stared", 1, Map.of());
+		}
+		if (stareCount < 40) {
+			stareSaid = false;
+			stareLooked = false;
+		}
+	}
+
 	// вода: заходит в воду нехотя, с недовольным лицом
 	private boolean inWater;
 	private long waterSince;
@@ -423,31 +470,32 @@ public final class Reflexes {
 			}
 			last = plan.mode;
 		}
+		// Взгляд: повторные вызовы смотреть() с той же целью сбрасывают плавный поворот головы и дают подёргивание,
+		// поэтому, как в оригинале (Gaze.глазами), задаём цель только когда она сменилась.
 		if (plan.mode != Mode.FOLLOW && age >= lookAt) {
 			lookAt = age + 5;
 			if (plan.mode == Mode.HIDE && threat != null) {
-				b.eyes().смотреть(threat);
+				lookAtEntity(b, threat);
 			} else if (plan.mode == Mode.SHELTER) {
-				b.eyes().смотреть(p);
+				lookAtEntity(b, p);
 			} else if (plan.mode == Mode.INSPECT && inspect != null) {
-				b.eyes().смотреть(inspect);
+				lookAtEntity(b, inspect);
 			} else if (plan.mode == Mode.WATCH && lastWorkPos != null) {
-				b.eyes().смотреть(lastWorkPos, false);
+				Vec3d now = b.eyes().точка();
+				if (now == null || now.squaredDistanceTo(lastWorkPos) > 1.0E-4) {
+					b.eyes().смотреть(lastWorkPos, false);
+				}
 			}
 		}
 		if (plan.mode == Mode.FOLLOW && age >= lookAt && BoryaOnServers.config.lookAtPlayer) {
 			lookAt = age + 4;
-			// обычное поведение: смотрит на тебя, когда ты рядом; изредка отводит взгляд
 			if (b.squaredDistanceTo(p) < 144.0) {
-				if (age % 160 < 14) {
-					b.eyes().глянуть(b.getPos().add(Vec3d.fromPolar(0, b.getYaw() + 40f + (age / 160 % 3) * 90f).multiply(3, 0, 3)).add(0, 1.2, 0));
-				} else {
-					b.eyes().смотреть(p);
-				}
-			} else {
+				lookAtEntity(b, p);
+			} else if (b.eyes().кто() != null) {
 				b.eyes().отпустить();
 			}
 		}
+		stare(b, p, plan, age);
 		return plan;
 	}
 

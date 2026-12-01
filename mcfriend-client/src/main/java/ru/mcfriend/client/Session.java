@@ -73,6 +73,11 @@ public final class Session {
 		return BoryaOnServers.lines;
 	}
 
+	/** Боря сейчас говорит или готовится говорить. */
+	public boolean talking() {
+		return voice.busy();
+	}
+
 	public Random random() {
 		return random;
 	}
