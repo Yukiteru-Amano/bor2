@@ -48,8 +48,7 @@ public final class Reflexes {
 
 	private static final long WORK_RECENT_MS = 4000;
 	private static final long WORK_WINDOW_MS = 10000;
-	private static final long BORED_AFTER_MS = 14000;
-	private static final long BORED_FOR_MS = 12000;
+	private long boredAfterMs = 8000 + (long) (Math.random() * 7000);
 	private static final int THREAT_MEMORY_TICKS = 80;
 	private static final double THREAT_RANGE = 16.0;
 	private static final double HIDE_BEHIND = 1.9;
@@ -59,11 +58,15 @@ public final class Reflexes {
 	private static final List<Long> WORK = new ArrayList<>();
 	private static Vec3d lastWorkPos;
 	private static long lastWorkMs;
+	private static long lastWorkMoveMs;
 
 	public static void noteWork(Vec3d pos) {
 		long now = System.currentTimeMillis();
 		WORK.add(now);
-		lastWorkPos = pos;
+		if (lastWorkPos == null || now - lastWorkMoveMs >= 500) {
+			lastWorkPos = pos; // как в оригинале: цель взгляда меняется не чаще, чем раз в полсекунды
+			lastWorkMoveMs = now;
+		}
 		lastWorkMs = now;
 		while (!WORK.isEmpty() && now - WORK.get(0) > WORK_WINDOW_MS) {
 			WORK.remove(0);
@@ -192,6 +195,13 @@ public final class Reflexes {
 			}
 		}
 		return true;
+	}
+
+	private static void lookAtPoint(BoryaEntity b, Vec3d at) {
+		Vec3d now = b.eyes().точка();
+		if (now == null || now.squaredDistanceTo(at) > 1.0E-4) {
+			b.eyes().смотреть(at, false);
+		}
 	}
 
 	private static void lookAtEntity(BoryaEntity b, Entity e) {
@@ -407,8 +417,9 @@ public final class Reflexes {
 		if (working && last != Mode.WATCH) {
 			watchSince = nowMs;
 		}
-		if (working && nowMs - watchSince > BORED_AFTER_MS) {
-			boredUntil = nowMs + BORED_FOR_MS; // насмотрелся: занимается своим
+		if (working && nowMs - watchSince > boredAfterMs) {
+			boredUntil = nowMs + boredAfterMs; // насмотрелся: занимается своим (на столько же)
+			boredAfterMs = 8000 + (long) (Math.random() * 7000);
 			working = false;
 		}
 
@@ -487,10 +498,13 @@ public final class Reflexes {
 			} else if (plan.mode == Mode.INSPECT && inspect != null) {
 				lookAtEntity(b, inspect);
 			} else if (plan.mode == Mode.WATCH && lastWorkPos != null) {
-				Vec3d now = b.eyes().точка();
-				if (now == null || now.squaredDistanceTo(lastWorkPos) > 1.0E-4) {
-					b.eyes().смотреть(lastWorkPos, false);
+				// как в оригинале (Следит): свежий блок (последние полторы секунды) смотрит на блок, пока пауза смотрит на тебя
+				if (nowMs - lastWorkMs < 1500) {
+					lookAtPoint(b, lastWorkPos);
+				} else {
+					lookAtEntity(b, p);
 				}
+				lookAt = age + 3;
 			}
 		}
 		if (plan.mode == Mode.FOLLOW && age >= lookAt && BoryaOnServers.config.lookAtPlayer) {
