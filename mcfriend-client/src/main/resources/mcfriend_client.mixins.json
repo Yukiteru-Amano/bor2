@@ -9,7 +9,9 @@
 		"EntityAuthority",
 		"LivingEntityAuthority",
 		"EyesAuthority",
-		"BoryaTickGuard"
+		"BoryaTickGuard",
+		"MovesGuard",
+		"WorldGuard"
 	],
 	"injectors": {
 		"defaultRequire": 1

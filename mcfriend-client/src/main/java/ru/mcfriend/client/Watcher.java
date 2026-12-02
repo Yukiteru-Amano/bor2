@@ -184,7 +184,7 @@ public final class Watcher {
 			Long lastTick = lastNearTick.get(nick);
 			lastNearTick.put(nick, now);
 			boolean fresh = lastTick == null || now - lastTick > 20L * 120;
-			Memory.PlayerRec pr = BoryaOnServers.memory.player(rec, nick);
+			Memory.PlayerRec pr = BoryaOnServers.memory.player(rec, nick, other.getUuid());
 			long wall = System.currentTimeMillis();
 			if (pr.firstSeen == 0) {
 				pr.firstSeen = wall;
@@ -196,7 +196,7 @@ public final class Watcher {
 				nearSecs.put(nick, 1);
 				longNearSaid.remove(nick);
 				pr.meetings++;
-				if (pr.meetings == 1) {
+				if (pr.meetings == 1 || pr.rel < 0) {
 					Reflexes.shyOf(other, nearNow.size());
 				}
 				reactToMeeting(nick, pr);
@@ -212,6 +212,10 @@ public final class Watcher {
 	}
 
 	private void reactToMeeting(String nick, Memory.PlayerRec pr) {
+		if (pr.rel != 0 && session.random().nextInt(2) == 0) {
+			session.speak(pr.rel > 0 ? "friend_seen" : "foe_seen", 0, playerVars(nick, pr));
+			return;
+		}
 		String tag;
 		if (pr.meetings >= 25) {
 			tag = "player_always";

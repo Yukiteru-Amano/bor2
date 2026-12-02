@@ -47,6 +47,7 @@ public final class BoryaOnServers implements ClientModInitializer {
 	public void onInitializeClient() {
 		config = Config.load();
 		memory = Memory.load();
+		Holidays.ensureFile();
 		lines = LineBook.load();
 
 		toggle = KeyBindingHelper.registerKeyBinding(

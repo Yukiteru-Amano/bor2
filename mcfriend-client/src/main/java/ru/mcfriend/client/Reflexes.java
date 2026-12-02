@@ -48,7 +48,7 @@ public final class Reflexes {
 
 	private static final long WORK_RECENT_MS = 4000;
 	private static final long WORK_WINDOW_MS = 10000;
-	private long boredAfterMs = 8000 + (long) (Math.random() * 7000);
+	private long boredAfterMs = 20000 + (long) (Math.random() * 15000);
 	private static final int THREAT_MEMORY_TICKS = 80;
 	private static final double THREAT_RANGE = 16.0;
 	private static final double HIDE_BEHIND = 1.9;
@@ -445,6 +445,13 @@ public final class Reflexes {
 		boolean threatened = threat != null && threat.isAlive() && !threat.isRemoved() && age - threatSeenAge < THREAT_MEMORY_TICKS;
 
 		// ---- ты строишь ----
+		// Колбэк атаки срабатывает один раз в начале удара, а ломаешь ты секундами: проверяем каждый тик, что кнопка удара зажата
+		// и ты реально бьёшь блок под прицелом.
+		if (mc.options.attackKey.isPressed() && mc.interactionManager != null && mc.interactionManager.isBreakingBlock()
+				&& mc.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
+				&& hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+			noteWork(Vec3d.ofCenter(hit.getBlockPos()));
+		}
 		boolean fresh = nowMs - lastWorkMs < WORK_RECENT_MS && lastWorkPos != null;
 		boolean working = fresh && (last == Mode.WATCH || WORK.size() >= 3) && nowMs >= boredUntil;
 		if (working && last != Mode.WATCH) {
@@ -452,7 +459,7 @@ public final class Reflexes {
 		}
 		if (working && nowMs - watchSince > boredAfterMs) {
 			boredUntil = nowMs + boredAfterMs; // насмотрелся: занимается своим (на столько же)
-			boredAfterMs = 8000 + (long) (Math.random() * 7000);
+			boredAfterMs = 20000 + (long) (Math.random() * 15000);
 			working = false;
 		}
 

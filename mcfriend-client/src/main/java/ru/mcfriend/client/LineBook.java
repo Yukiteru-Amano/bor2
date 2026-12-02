@@ -129,6 +129,18 @@ public final class LineBook {
 		emo("swim_out", 4, 13);
 		emo("rain_over", 1, 10);
 		emo("stared", 4, 3);
+		emo("friend_seen, rel_set_friend, holiday_newyear, holiday_newyear_soon, holiday_feb14, holiday_feb23, holiday_mar8, holiday_custom, holiday_birthday, biome_jungle, biome_forest, biome_cherry, biome_plains, biome_meadow, biome_beach, rps_win, guess_lose, coin_win, yesno_yes", 1, 9);
+		emo("foe_seen, biome_deep_dark, biome_nether_biome", 2, 15);
+		emo("rel_set_foe, biome_desert, biome_snow, biome_swamp, care_late, yesno_no", 4, 14);
+		emo("rel_set_none, care_break, care_long, biome_ocean, biome_badlands, biome_savanna, biome_river, biome_new, rps_draw, coin_heads, coin_tails", 3, 8);
+		emo("biome_taiga", 0, 8);
+		emo("biome_mountain, biome_mushroom", 1, 6);
+		emo("biome_caves", 3, 6);
+		emo("biome_end_biome", 2, 6);
+		emo("story", 0, 9);
+		emo("holiday_apr1", 1, 4);
+		emo("holiday_halloween", 1, 3);
+		emo("rps_lose, guess_win, coin_lose", 4, 13);
 		emo("look_sun", 1, 9);
 		emo("look_moon", 0, 6);
 		emo("dawn, xp_level, ride_horse", 1, 9);

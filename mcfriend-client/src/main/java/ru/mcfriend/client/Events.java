@@ -38,6 +38,12 @@ public final class Events {
 	private boolean wasSleeping;
 	private long sleepStart = -1;
 
+	private final long startMs = System.currentTimeMillis();
+	private long nextCareMin = 60;
+	private boolean lateSaid;
+	private String lastBiome = "";
+	private long biomeAt = -100000;
+
 	public Events(Session session) {
 		this.session = session;
 	}
@@ -58,6 +64,12 @@ public final class Events {
 		}
 		if (now % 20 == 0) {
 			ambient(world, me, b, now);
+			biome(world, me, now);
+		}
+		if (now % 1200 == 300) {
+			care();
+			Holidays.check(session);
+			story(now);
 		}
 	}
 
@@ -182,6 +194,71 @@ public final class Events {
 			session.speak(ride == 1 ? "ride_boat" : ride == 2 ? "ride_horse" : "fly_elytra", 1, Map.of());
 		}
 		lastRide = ride;
+	}
+
+	private static String biomeGroup(String id) {
+		String[][] groups = {{"jungle", "jungle"}, {"desert", "desert"}, {"badlands", "badlands"}, {"snow", "snow"}, {"frozen", "snow"}, {"ice_", "snow"},
+				{"grove", "snow"}, {"peaks", "snow"}, {"ocean", "ocean"}, {"beach", "beach"}, {"swamp", "swamp"}, {"mangrove", "swamp"}, {"cherry", "cherry"},
+				{"deep_dark", "deep_dark"}, {"dripstone", "caves"}, {"lush", "caves"}, {"mushroom", "mushroom"}, {"nether_wastes", "nether_biome"},
+				{"crimson", "nether_biome"}, {"warped", "nether_biome"}, {"soul_sand", "nether_biome"}, {"basalt", "nether_biome"}, {"end_", "end_biome"},
+				{"the_end", "end_biome"}, {"savanna", "savanna"}, {"taiga", "taiga"}, {"meadow", "meadow"}, {"flower", "meadow"}, {"forest", "forest"},
+				{"birch", "forest"}, {"plains", "plains"}, {"river", "river"}, {"windswept", "mountain"}, {"stony", "mountain"}, {"hills", "mountain"}};
+		for (String[] g : groups) {
+			if (id.contains(g[0])) {
+				return g[1];
+			}
+		}
+		return "new";
+	}
+
+	/** Новый для тебя биом: Боря впервые комментирует (запоминает биомы на всех серверах). */
+	private void biome(ClientWorld world, ClientPlayerEntity me, long now) {
+		var entry = world.getBiome(me.getBlockPos());
+		var key = entry.getKey();
+		if (key.isEmpty()) {
+			return;
+		}
+		String full = key.get().getValue().toString();
+		if (full.equals(lastBiome)) {
+			return;
+		}
+		lastBiome = full;
+		if (now - biomeAt < 20L * 60 || BoryaOnServers.memory.biomeSet().contains(full)) {
+			return;
+		}
+		BoryaOnServers.memory.biomeSet().add(full);
+		biomeAt = now;
+		session.saveSoon();
+		String group = biomeGroup(key.get().getValue().getPath());
+		String name = net.minecraft.text.Text.translatable("biome." + key.get().getValue().getNamespace() + "." + key.get().getValue().getPath()).getString();
+		String tag = "biome_" + group;
+		session.speak(session.lines().has(tag) ? tag : "biome_new", 1, Map.of("biome", name));
+	}
+
+	private long storyAt = 20L * 60 * 25;
+
+	/** Редкая тёплая реплика «из памяти» примерно раз в полчаса игры. */
+	private void story(long now) {
+		if (now < storyAt || session.talking()) {
+			return;
+		}
+		storyAt = now + 20L * 60 * (25 + session.random().nextInt(20));
+		session.speak("story", 0, Map.of());
+	}
+
+	/** Забота: напоминания размяться и лечь спать (по настоящему времени). */
+	private void care() {
+		long minutes = (System.currentTimeMillis() - startMs) / 60000L;
+		if (minutes >= nextCareMin) {
+			nextCareMin = (minutes / 60 + 1) * 60;
+			session.speak(minutes >= 180 ? "care_long" : "care_break", 1, Map.of("h", String.valueOf(minutes / 60)));
+			return;
+		}
+		int hour = java.time.LocalTime.now().getHour();
+		if (!lateSaid && hour >= 1 && hour < 5 && minutes >= 5) {
+			lateSaid = true;
+			session.speak("care_late", 1, Map.of());
+		}
 	}
 
 	/** Кто-то написал в чат «Боря»: он откликается. */

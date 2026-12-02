@@ -182,23 +182,40 @@ public final class Guide {
 			if (dist <= 16.0) {
 				hop = goal;
 			} else {
-				double ang = Math.atan2(dz, dx) + Math.toRadians(ANGLES[Math.min(blocked, ANGLES.length - 1)]);
-				double step = 15.0;
-				double hx = b.getX() + Math.cos(ang) * step;
-				double hz = b.getZ() + Math.sin(ang) * step;
-				while (step > 6.0 && !w.getChunkManager().isChunkLoaded(((int) Math.floor(hx)) >> 4, ((int) Math.floor(hz)) >> 4)) {
-					step -= 3.0;
-					hx = b.getX() + Math.cos(ang) * step;
-					hz = b.getZ() + Math.sin(ang) * step;
-				}
-				int top = w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(hx), (int) Math.floor(hz));
-				// под землёй (цель глубже поверхности) идём на высоте цели, иначе по поверхности
-				double hy = goal.y < top - 6 ? Math.min(goal.y, b.getY()) : top;
-				hop = new Vec3d(hx, hy, hz);
+				hop = pickHop(w, b, goal, dx, dz);
 			}
 			hopSince = nowMs;
 		}
 		return hop;
+	}
+
+	/** Точка на ближайшем безопасном участке в сторону цели: чанк загружен, не вода и не обрыв, высота близка к его. */
+	private static Vec3d pickHop(ClientWorld w, BoryaEntity b, Vec3d goal, double dx, double dz) {
+		double base = Math.atan2(dz, dx) + Math.toRadians(ANGLES[Math.min(blocked, ANGLES.length - 1)]);
+		double[] spread = {0, 20, -20, 40, -40};
+		double[] steps = {12.0, 8.0, 5.0};
+		for (double step : steps) {
+			for (double sp : spread) {
+				double ang = base + Math.toRadians(sp);
+				int hx = (int) Math.floor(b.getX() + Math.cos(ang) * step);
+				int hz = (int) Math.floor(b.getZ() + Math.sin(ang) * step);
+				if (!w.getChunkManager().isChunkLoaded(hx >> 4, hz >> 4)) {
+					continue;
+				}
+				int top = w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, hx, hz);
+				boolean underground = goal.y < top - 6;
+				double hy = underground ? Math.min(goal.y, b.getY()) : top;
+				if (!underground) {
+					if (Math.abs(top - b.getY()) > 6 || !w.getFluidState(new BlockPos(hx, top - 1, hz)).isEmpty()) {
+						continue;
+					}
+				}
+				return new Vec3d(hx + 0.5, hy, hz + 0.5);
+			}
+		}
+		// ничего подходящего: короткий шаг прямо
+		double ang = base;
+		return new Vec3d(b.getX() + Math.cos(ang) * 5.0, b.getY(), b.getZ() + Math.sin(ang) * 5.0);
 	}
 
 	private static void compass(ClientPlayerEntity p, Vec3d goal) {
@@ -260,6 +277,33 @@ public final class Guide {
 		for (Memory.Waypoint w : rec.wps()) {
 			list.add(new WheelShow.Ответ("del:" + w.id, "Забыть: " + w.name, true, "", "Забыть метку"));
 		}
+		java.util.List<java.util.Map.Entry<String, Memory.PlayerRec>> known = new ArrayList<>(rec.players.entrySet());
+		known.sort(java.util.Comparator.comparingLong((java.util.Map.Entry<String, Memory.PlayerRec> e) -> e.getValue().lastSeen).reversed());
+		int pn = 0;
+		for (java.util.Map.Entry<String, Memory.PlayerRec> e : known) {
+			if (pn++ >= 8) {
+				break;
+			}
+			String nick = e.getKey();
+			int r = e.getValue().rel;
+			String folder = "Игроки/" + nick + (r > 0 ? " ♥" : r < 0 ? " ✖" : "");
+			list.add(new WheelShow.Ответ("rel:" + nick + ":friend", "Друг", r <= 0, "уже друг", folder));
+			list.add(new WheelShow.Ответ("rel:" + nick + ":foe", "Недруг", r >= 0, "уже недруг", folder));
+			list.add(new WheelShow.Ответ("rel:" + nick + ":none", "Обычный", r != 0, "и так обычный", folder));
+		}
+		list.add(new WheelShow.Ответ("game:rps:rock", "Камень", true, "", "Играем/Камень-ножницы-бумага"));
+		list.add(new WheelShow.Ответ("game:rps:scissors", "Ножницы", true, "", "Играем/Камень-ножницы-бумага"));
+		list.add(new WheelShow.Ответ("game:rps:paper", "Бумага", true, "", "Играем/Камень-ножницы-бумага"));
+		for (int i = 1; i <= 5; i++) {
+			list.add(new WheelShow.Ответ("game:guess:" + i, String.valueOf(i), true, "", "Играем/Угадай число 1-5"));
+		}
+		list.add(new WheelShow.Ответ("game:coin:heads", "Орёл", true, "", "Играем/Монетка"));
+		list.add(new WheelShow.Ответ("game:coin:tails", "Решка", true, "", "Играем/Монетка"));
+		list.add(new WheelShow.Ответ("game:yesno", "Да или нет?", true, "", "Играем"));
+		list.add(new WheelShow.Ответ("diary:servers", "Серверы", true, "", "Дневник"));
+		list.add(new WheelShow.Ответ("diary:players", "Игроки здесь", true, "", "Дневник"));
+		list.add(new WheelShow.Ответ("diary:forget_server", "Забыть этот сервер", true, "", "Дневник/Забыть (осторожно)"));
+		list.add(new WheelShow.Ответ("diary:forget_all", "Забыть вообще всё", true, "", "Дневник/Забыть (осторожно)"));
 		list.add(new WheelShow.Ответ("chat:server", "Где мы?", true, "", "Поболтать"));
 		list.add(new WheelShow.Ответ("chat:time", "Сколько мы вместе?", true, "", "Поболтать"));
 		list.add(new WheelShow.Ответ("chat:players", "Кого ты знаешь?", true, "", "Поболтать"));
@@ -279,6 +323,50 @@ public final class Guide {
 		if (id.equals("stop")) {
 			stop();
 			say("guide_stop", 1, Map.of());
+		} else if (id.startsWith("game:")) {
+			Games.play(id.substring(5));
+		} else if (id.equals("diary:servers")) {
+			Diary.servers(mc);
+		} else if (id.equals("diary:forget_server")) {
+			rec.players.clear();
+			rec.wps().clear();
+			rec.visits = 1;
+			rec.minutes = 0;
+			rec.deaths = 0;
+			s.saveSoon();
+			p.sendMessage(Text.literal("Боря забыл всё про этот сервер"), false);
+		} else if (id.equals("diary:forget_all")) {
+			String curKey = null;
+			for (Map.Entry<String, Memory.ServerRec> e : BoryaOnServers.memory.servers.entrySet()) {
+				if (e.getValue() == rec) {
+					curKey = e.getKey();
+				}
+			}
+			BoryaOnServers.memory.servers.clear();
+			rec.players.clear();
+			rec.wps().clear();
+			rec.visits = 1;
+			rec.minutes = 0;
+			rec.deaths = 0;
+			if (curKey != null) {
+				BoryaOnServers.memory.servers.put(curKey, rec);
+			}
+			BoryaOnServers.memory.biomeSet().clear();
+			BoryaOnServers.memory.greetedMap().clear();
+			s.saveSoon();
+			p.sendMessage(Text.literal("Боря забыл вообще всё"), false);
+		} else if (id.equals("diary:players")) {
+			Diary.players(mc, rec);
+		} else if (id.startsWith("rel:")) {
+			String[] parts = id.split(":");
+			if (parts.length == 3) {
+				Memory.PlayerRec pr = rec.players.get(parts[1]);
+				if (pr != null) {
+					pr.rel = parts[2].equals("friend") ? 1 : parts[2].equals("foe") ? -1 : 0;
+					s.saveSoon();
+					say(pr.rel > 0 ? "rel_set_friend" : pr.rel < 0 ? "rel_set_foe" : "rel_set_none", 2, Map.of("player", parts[1], "meet", String.valueOf(pr.meetings)));
+				}
+			}
 		} else if (id.startsWith("chat:")) {
 			chat(s, rec, id.substring(5));
 		} else if (id.startsWith("go:")) {

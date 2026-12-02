@@ -29,6 +29,12 @@ public final class Memory {
 		public long firstSeen;
 		public long lastSeen;
 		public long nearSeconds;
+		/** 1 друг, -1 недруг, 0 обычный (колесо R, «Игроки»). */
+		public int rel;
+		/** UUID игрока (основной идентификатор; ник может смениться). */
+		public String uuid;
+		/** Прежние ники, если игрок переименовался. */
+		public List<String> oldNicks;
 	}
 
 	/** Метка места: Боря запоминает координаты, ты выбираешь в колесе, он ведёт. */
@@ -97,6 +103,24 @@ public final class Memory {
 	}
 
 	public Map<String, ServerRec> servers = new LinkedHashMap<>();
+	/** Биомы, в которых уже был (на всех серверах). */
+	public java.util.Set<String> biomes = new java.util.LinkedHashSet<>();
+	/** С каким праздником уже поздравил и в каком году: ключ -> год. */
+	public Map<String, Integer> greeted = new HashMap<>();
+
+	public java.util.Set<String> biomeSet() {
+		if (biomes == null) {
+			biomes = new java.util.LinkedHashSet<>();
+		}
+		return biomes;
+	}
+
+	public Map<String, Integer> greetedMap() {
+		if (greeted == null) {
+			greeted = new HashMap<>();
+		}
+		return greeted;
+	}
 
 	private transient Path file;
 
@@ -130,8 +154,29 @@ public final class Memory {
 		return rec;
 	}
 
-	public PlayerRec player(ServerRec server, String nick) {
+	public PlayerRec player(ServerRec server, String nick, java.util.UUID uuid) {
 		PlayerRec rec = server.players.get(nick);
+		String id = uuid == null ? null : uuid.toString();
+		if (rec == null && id != null) {
+			// тот же человек под новым ником: переносим запись и помним старый ник
+			for (Map.Entry<String, PlayerRec> e : new ArrayList<>(server.players.entrySet())) {
+				if (id.equals(e.getValue().uuid)) {
+					rec = e.getValue();
+					server.players.remove(e.getKey());
+					server.players.put(nick, rec);
+					if (rec.oldNicks == null) {
+						rec.oldNicks = new ArrayList<>();
+					}
+					if (!rec.oldNicks.contains(e.getKey()) && rec.oldNicks.size() < 5) {
+						rec.oldNicks.add(e.getKey());
+					}
+					break;
+				}
+			}
+		}
+		if (rec != null && rec.uuid == null && id != null) {
+			rec.uuid = id;
+		}
 		if (rec == null) {
 			if (server.players.size() >= MAX_PLAYERS_PER_SERVER) {
 				List<Map.Entry<String, PlayerRec>> all = new ArrayList<>(server.players.entrySet());
@@ -141,6 +186,7 @@ public final class Memory {
 				}
 			}
 			rec = new PlayerRec();
+			rec.uuid = id;
 			server.players.put(nick, rec);
 		}
 		return rec;

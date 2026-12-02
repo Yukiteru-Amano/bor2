@@ -79,6 +79,10 @@ public final class Companion {
 	/** Это наш клиентский Боря? (нужно, чтобы не дать игроку «ударить» его через сервер) */
 	/** Лицо Бори (моргание, взгляд, выражения) считает сервер; здесь разрешаем считать его на клиенте. Сбрасывается, если что-то пошло не так. */
 	public static volatile boolean eyesLocal = true;
+	/** Пока есть локальный Боря: планировщик не строит ходов, которые ломают/ставят блоки (MovesGuard). */
+	public static volatile boolean noWork = false;
+	/** Истина только внутри тика локального Бори: клиентский мир в это время менять нельзя (WorldGuard). */
+	public static volatile boolean ticking = false;
 
 	public static boolean ownsWorld(net.minecraft.world.World w) {
 		return eyesLocal && current != null && current.getWorld() == w;
@@ -111,6 +115,7 @@ public final class Companion {
 		}
 		despawn();
 		eyesLocal = BoryaOnServers.config.localFace;
+		noWork = true;
 		BoryaEntity b = new BoryaEntity(ModEntities.BORYA, w);
 		placeNear(b, p, 2.5);
 		w.addEntity(b);
@@ -124,6 +129,8 @@ public final class Companion {
 	}
 
 	public void despawn() {
+		noWork = false;
+		ticking = false;
 		reflexes.reset(borya);
 		crouchNow = false;
 		if (borya != null) {
@@ -205,6 +212,8 @@ public final class Companion {
 		boolean walking = walkingNow(b);
 
 		Reflexes.Plan plan = reflexes.tick(mc, b, p, walking);
+		// при ведении Боря нарочно стоит или идёт далеко от тебя: запасные «подтяни к игроку» ему не нужны
+		boolean guiding = plan.mode == Reflexes.Mode.GUIDE;
 		BlockPos foot = p.getBlockPos();
 		if (plan.mode != Reflexes.Mode.FOLLOW) {
 			// прячется от врага или смотрит, как ты строишь: идём в нужную точку и приседаем
@@ -213,8 +222,11 @@ public final class Companion {
 			if (plan.spot != null) {
 				BlockPos cell = BlockPos.ofFloored(plan.spot);
 				double toSpot = b.getPos().distanceTo(plan.spot);
-				boolean farFromGoal = lastGoal == null || lastGoal.getSquaredDistance(cell) > 2.25;
-				if (toSpot > 1.2 && farFromGoal && age - lastOrder > 10) {
+				boolean guide = plan.mode == Reflexes.Mode.GUIDE;
+				// при ведении цель не дёргаем: пересчёт маршрута только если цель сместилась на 5+ блоков (или он встал)
+				boolean farFromGoal = lastGoal == null || lastGoal.getSquaredDistance(cell) > (guide ? 25.0 : 2.25);
+				int gap = guide ? 30 : 10;
+				if (toSpot > 1.2 && ((farFromGoal && age - lastOrder > gap) || (!walking && age - lastOrder > 10))) {
 					order(b, mc, cell);
 				} else if (toSpot <= 1.2 && walking) {
 					resetEngine(b);
@@ -248,7 +260,12 @@ public final class Companion {
 		applyCrouch(b, plan.crouch);
 
 		// сам движок ходьбы (поиск пути, выбор хода, прыжки, вода)
-		WALKER_TICK.invoke(b);
+		ticking = true;
+		try {
+			WALKER_TICK.invoke(b);
+		} finally {
+			ticking = false;
+		}
 
 		// то, что на сервере делает ванильный Mob вокруг этого вызова. Сам шаг (гравитация, ходьба, прыжок, вода)
 		// выполняет ваниль в тике сущности: для неё включён EntityAuthority.
@@ -259,13 +276,13 @@ public final class Companion {
 
 		// если ты далеко, а он стоит на месте больше 2 секунд, подключаем простой ходок (хотя бы пойдёт и с анимацией)
 		Vec3d now = b.getPos();
-		if (dist > FOLLOW_FAR && now.squaredDistanceTo(lastTickPos) < 0.0001) {
+		if (!guiding && dist > FOLLOW_FAR && now.squaredDistanceTo(lastTickPos) < 0.0001) {
 			idleStreak++;
 		} else {
 			idleStreak = 0;
 		}
 		lastTickPos = now;
-		if (idleStreak > 40) {
+		if (!guiding && idleStreak > 40) {
 			if (!helpedSaid) {
 				helpedSaid = true;
 				BoryaOnServers.LOG.warn("Оригинальный движок не двигает Борю, помогаю простым ходом (см. диагностику выше)");
@@ -286,7 +303,7 @@ public final class Companion {
 
 		// сторожок: ты далеко, а он почти не двигается (яма, вода, дерево): движок застрял, ставим его рядом с тобой
 		Vec3d pos = b.getPos();
-		if (dist <= FOLLOW_FAR || pos.squaredDistanceTo(watchPos) > 1.0) {
+		if (guiding || dist <= FOLLOW_FAR || pos.squaredDistanceTo(watchPos) > 1.0) {
 			watchPos = pos;
 			watchAge = b.age;
 		} else if (b.age - watchAge > 120) {
@@ -301,7 +318,7 @@ public final class Companion {
 		}
 
 		// дороги нет слишком долго: подтянемся простым способом, чтобы не бросать тебя
-		if (dist > FOLLOW_FAR && !walkingNow(b) && !b.pondering()) {
+		if (!guiding && dist > FOLLOW_FAR && !walkingNow(b) && !b.pondering()) {
 			if (++noRoute > 80) {
 				simpleTick(mc, p);
 			}
