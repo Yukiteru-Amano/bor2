@@ -31,6 +31,17 @@ public final class Memory {
 		public long nearSeconds;
 	}
 
+	/** Метка места: Боря запоминает координаты, ты выбираешь в колесе, он ведёт. */
+	public static final class Waypoint {
+		public int id;
+		public String name = "";
+		public String dim = "";
+		public int x;
+		public int y;
+		public int z;
+		public long created;
+	}
+
 	public static final class ServerRec {
 		public String name = "";
 		public int visits;
@@ -41,6 +52,48 @@ public final class Memory {
 		public int deaths;
 		public Map<String, Integer> modes = new HashMap<>();
 		public Map<String, PlayerRec> players = new LinkedHashMap<>();
+		public List<Waypoint> waypoints = new ArrayList<>();
+		public int nextWp = 1;
+
+		public List<Waypoint> wps() {
+			if (waypoints == null) {
+				waypoints = new ArrayList<>();
+			}
+			return waypoints;
+		}
+
+		/** Добавить метку (одноимённые нумеруются; replace: заменить старую с тем же именем). */
+		public Waypoint addWp(String name, String dim, int x, int y, int z, boolean replace) {
+			if (replace) {
+				wps().removeIf(w -> w.name.equals(name));
+			}
+			String unique = name;
+			int n = 2;
+			boolean clash = true;
+			while (clash) {
+				clash = false;
+				for (Waypoint w : wps()) {
+					if (w.name.equals(unique)) {
+						unique = name + " " + n++;
+						clash = true;
+						break;
+					}
+				}
+			}
+			Waypoint w = new Waypoint();
+			w.id = nextWp++;
+			w.name = unique;
+			w.dim = dim;
+			w.x = x;
+			w.y = y;
+			w.z = z;
+			w.created = System.currentTimeMillis();
+			wps().add(w);
+			while (wps().size() > 60) {
+				wps().remove(0);
+			}
+			return w;
+		}
 	}
 
 	public Map<String, ServerRec> servers = new LinkedHashMap<>();

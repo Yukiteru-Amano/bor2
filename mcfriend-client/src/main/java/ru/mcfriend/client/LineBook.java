@@ -129,6 +129,10 @@ public final class LineBook {
 		emo("swim_out", 4, 13);
 		emo("rain_over", 1, 10);
 		emo("stared", 4, 3);
+		emo("guide_start, guide_arrive, guide_found, guide_resume, guide_saved", 1, 9);
+		emo("guide_wait", 3, 8);
+		emo("guide_lost, guide_stuck", 4, 13);
+		emo("guide_stop, guide_deleted, guide_other_dim", 0, 2);
 		emo("lightning, creeper_fuse", 2, 16);
 		emo("sleep_start", 0, 2);
 		emo("sleep_wake, flower_other", 1, 9);

@@ -119,7 +119,7 @@ public final class Voice {
 
 	/** Запустить выражение лица на заданное время. Работает и вне реплик (для плавания, дождя и т. п.). */
 	public static boolean playFace(BoryaEntity b, int face, float secs) {
-		if (FACE_START == null || !Companion.eyesLocal || face == 0) {
+		if (b == null || FACE_START == null || !Companion.eyesLocal || face == 0) {
 			return false;
 		}
 		try {

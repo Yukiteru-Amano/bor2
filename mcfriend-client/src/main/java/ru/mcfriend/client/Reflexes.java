@@ -34,7 +34,7 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class Reflexes {
 	public enum Mode {
-		FOLLOW, HIDE, WATCH, INSPECT, SHELTER
+		FOLLOW, HIDE, WATCH, INSPECT, SHELTER, GUIDE
 	}
 
 	/** Что Боря должен делать сейчас. */
@@ -427,6 +427,8 @@ public final class Reflexes {
 			plan.spot = pp.add(away.normalize().multiply(HIDE_BEHIND));
 			boolean there = b.getPos().distanceTo(plan.spot) <= 1.8;
 			plan.crouch = there && !walking;
+		} else if (Guide.active() && Guide.tick(plan, mc, b, p, nowMs, age)) {
+			watchSpot = null;
 		} else if (working) {
 			plan.mode = Mode.WATCH;
 			if (watchSpot == null || last != Mode.WATCH) {
@@ -476,6 +478,10 @@ public final class Reflexes {
 			lookAt = age + 5;
 			if (plan.mode == Mode.HIDE && threat != null) {
 				lookAtEntity(b, threat);
+			} else if (plan.mode == Mode.GUIDE) {
+				if (Guide.lookAtPlayer()) {
+					lookAtEntity(b, p);
+				}
 			} else if (plan.mode == Mode.SHELTER) {
 				lookAtEntity(b, p);
 			} else if (plan.mode == Mode.INSPECT && inspect != null) {
@@ -500,6 +506,7 @@ public final class Reflexes {
 	}
 
 	public void reset(BoryaEntity b) {
+		Guide.reset();
 		threat = null;
 		shelter = null;
 		inWater = false;

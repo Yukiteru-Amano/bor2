@@ -308,6 +308,11 @@ public final class Watcher {
 			deadHandled = false;
 			Memory.ServerRec rec = session.record();
 			rec.deaths++;
+			try {
+				net.minecraft.util.math.BlockPos dp = me.getBlockPos();
+				rec.addWp("Смерть", mc.world.getRegistryKey().getValue().toString(), dp.getX(), dp.getY(), dp.getZ(), true);
+			} catch (RuntimeException ignored) {
+			}
 			session.saveSoon();
 		}
 		if (!dead && wasDead) {

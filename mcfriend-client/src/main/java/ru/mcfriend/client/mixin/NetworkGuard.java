@@ -1,6 +1,10 @@
 package ru.mcfriend.client.mixin;
 
+import net.donila.friend.wheel.WheelAsk;
+import net.donila.friend.wheel.WheelPick;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.MinecraftClient;
+import ru.mcfriend.client.Guide;
 import net.minecraft.client.network.ClientCommonNetworkHandler;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
@@ -21,6 +25,14 @@ public abstract class NetworkGuard {
 		if (packet instanceof CustomPayloadC2SPacket custom) {
 			var id = custom.payload().getId();
 			if ("mcfriend".equals(id.id().getNamespace()) && !ClientPlayNetworking.canSend(id)) {
+				// колесо оригинала (клавиша R) спрашивает сервер: отвечаем сами меткой и ведением
+				MinecraftClient mc = MinecraftClient.getInstance();
+				if (custom.payload() instanceof WheelAsk) {
+					mc.execute(() -> Guide.openWheel(mc));
+				} else if (custom.payload() instanceof WheelPick pick) {
+					String choice = pick.id();
+					mc.execute(() -> Guide.pick(choice));
+				}
 				ci.cancel();
 			}
 		}
