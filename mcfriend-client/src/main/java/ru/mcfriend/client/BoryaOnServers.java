@@ -3,6 +3,7 @@ package ru.mcfriend.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -31,6 +32,13 @@ public final class BoryaOnServers implements ClientModInitializer {
 	private static KeyBinding toggle;
 
 	/** Текущая сессия, если она есть (нужна миксинам). */
+	private static void chatSeen(String text) {
+		Session s = session;
+		if (s != null) {
+			s.chatSeen(text);
+		}
+	}
+
 	public static Session session() {
 		return session;
 	}
@@ -43,6 +51,14 @@ public final class BoryaOnServers implements ClientModInitializer {
 
 		toggle = KeyBindingHelper.registerKeyBinding(
 				new KeyBinding("key.mcfriend_client.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.mcfriend_client"));
+
+		// кто-то написал в чат «Боря»: он откликается (читаем сообщение, ничего не отправляем)
+		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, ts) -> chatSeen(message.getString()));
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			if (!overlay) {
+				chatSeen(message.getString());
+			}
+		});
 
 		// «ты ставишь или ломаешь блоки»: Боря присаживается и смотрит (см. Reflexes)
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {

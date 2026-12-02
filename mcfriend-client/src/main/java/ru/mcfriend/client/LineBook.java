@@ -129,6 +129,14 @@ public final class LineBook {
 		emo("swim_out", 4, 13);
 		emo("rain_over", 1, 10);
 		emo("stared", 4, 3);
+		emo("dawn, xp_level, ride_horse", 1, 9);
+		emo("dusk", 0, 6);
+		emo("cold, hot, ride_boat", 4, 14);
+		emo("fish_hold", 1, 4);
+		emo("fly_elytra", 2, 16);
+		emo("called", 3, 8);
+		emo("chat_server, chat_time, chat_players, chat_deaths", 1, 9);
+		emo("chat_players_none, chat_deaths_none", 3, 8);
 		emo("guide_start, guide_arrive, guide_found, guide_resume, guide_saved", 1, 9);
 		emo("guide_wait", 3, 8);
 		emo("guide_lost, guide_stuck", 4, 13);

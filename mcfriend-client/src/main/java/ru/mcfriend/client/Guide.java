@@ -260,6 +260,10 @@ public final class Guide {
 		for (Memory.Waypoint w : rec.wps()) {
 			list.add(new WheelShow.Ответ("del:" + w.id, "Забыть: " + w.name, true, "", "Забыть метку"));
 		}
+		list.add(new WheelShow.Ответ("chat:server", "Где мы?", true, "", "Поболтать"));
+		list.add(new WheelShow.Ответ("chat:time", "Сколько мы вместе?", true, "", "Поболтать"));
+		list.add(new WheelShow.Ответ("chat:players", "Кого ты знаешь?", true, "", "Поболтать"));
+		list.add(new WheelShow.Ответ("chat:deaths", "Как я играю?", true, "", "Поболтать"));
 		mc.setScreen(new WheelScreen(new WheelShow(active() ? "Ведём к: " + target.name : "Что делаем?", list, Long.MIN_VALUE)));
 	}
 
@@ -275,6 +279,8 @@ public final class Guide {
 		if (id.equals("stop")) {
 			stop();
 			say("guide_stop", 1, Map.of());
+		} else if (id.startsWith("chat:")) {
+			chat(s, rec, id.substring(5));
 		} else if (id.startsWith("go:")) {
 			int n = parse(id.substring(3));
 			for (Memory.Waypoint w : rec.wps()) {
@@ -304,6 +310,36 @@ public final class Guide {
 			}
 			s.saveSoon();
 			say("guide_deleted", 1, Map.of("wp", name, "dist", "0"));
+		}
+	}
+
+	/** Разговор по памяти: просто строки с подставленными числами из config/mcfriend_client_memory.json. */
+	private static void chat(Session s, Memory.ServerRec rec, String topic) {
+		long now = System.currentTimeMillis();
+		switch (topic) {
+			case "server" -> {
+				long days = rec.firstJoin == 0 ? 0 : Math.max(0, (now - rec.firstJoin) / 86_400_000L);
+				say("chat_server", 2, Map.of("n", String.valueOf(rec.visits), "days", String.valueOf(days), "mc", String.valueOf(rec.wps().size())));
+			}
+			case "time" -> say("chat_time", 2, Map.of("h", String.valueOf(rec.minutes / 60), "m", String.valueOf(rec.minutes % 60)));
+			case "players" -> {
+				String best = null;
+				int meet = 0;
+				for (Map.Entry<String, Memory.PlayerRec> e : rec.players.entrySet()) {
+					if (e.getValue().meetings > meet) {
+						meet = e.getValue().meetings;
+						best = e.getKey();
+					}
+				}
+				if (best == null) {
+					say("chat_players_none", 2, Map.of());
+				} else {
+					say("chat_players", 2, Map.of("player", best, "meet", String.valueOf(meet), "count", String.valueOf(rec.players.size())));
+				}
+			}
+			case "deaths" -> say(rec.deaths == 0 ? "chat_deaths_none" : "chat_deaths", 2, Map.of("deaths", String.valueOf(rec.deaths)));
+			default -> {
+			}
 		}
 	}
 

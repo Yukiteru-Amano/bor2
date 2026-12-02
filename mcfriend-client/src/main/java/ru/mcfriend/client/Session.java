@@ -105,6 +105,13 @@ public final class Session {
 		return voice.say(text, LineBook.moodFor(tag), LineBook.faceFor(tag), priority, ticks, BoryaOnServers.config.minSecondsBetweenLines * 20);
 	}
 
+	/** Строка чата или системного сообщения (только прочитать, на сервер ничего не уходит). */
+	public void chatSeen(String text) {
+		if (watcher != null && ticks > 100) {
+			watcher.events().onChat(text, ticks);
+		}
+	}
+
 	public void tick(MinecraftClient mc) {
 		ClientWorld world = mc.world;
 		if (world == null || mc.player == null) {

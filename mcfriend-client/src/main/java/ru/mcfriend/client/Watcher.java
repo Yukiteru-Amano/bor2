@@ -58,6 +58,10 @@ public final class Watcher {
 		this.idleAt = now + 20L * 60;
 	}
 
+	public Events events() {
+		return events;
+	}
+
 	public void tick(MinecraftClient mc, long now) {
 		ClientPlayerEntity me = mc.player;
 		ClientWorld world = mc.world;

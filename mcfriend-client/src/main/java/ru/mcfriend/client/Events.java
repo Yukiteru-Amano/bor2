@@ -61,6 +61,9 @@ public final class Events {
 		if (now % 40 == 0) {
 			flowers(world, me, b, now);
 		}
+		if (now % 20 == 0) {
+			ambient(world, me, b, now);
+		}
 	}
 
 	private void lightningAndCreepers(ClientWorld world, ClientPlayerEntity me, BoryaEntity b, long now) {
@@ -122,6 +125,76 @@ public final class Events {
 		counts.putAll(now_);
 		countsKnown = true;
 	}
+
+	// мелочи вокруг: рассвет/закат, холод и жара, уровни опыта, рыба в руке, лодка/лошадь/элитры
+	private long lastDay = -1;
+	private long duskDay = -1;
+	private long coldAt = -100000;
+	private long hotAt = -100000;
+	private long fishAt = -100000;
+	private long rideAt = -100000;
+	private int lastLevel = -1;
+	private int lastRide;
+
+	private void ambient(ClientWorld world, ClientPlayerEntity me, BoryaEntity b, long now) {
+		boolean overworld = world.getRegistryKey().getValue().toString().equals("minecraft:overworld");
+		long tod = world.getTimeOfDay() % 24000L;
+		long day = world.getTimeOfDay() / 24000L;
+		if (overworld && !world.isRaining()) {
+			if (tod < 300 && day != lastDay) {
+				lastDay = day;
+				session.speak("dawn", 0, Map.of());
+			}
+			if (tod >= 12000 && tod < 12300 && day != duskDay) {
+				duskDay = day;
+				session.speak("dusk", 0, Map.of());
+			}
+		}
+		if (overworld) {
+			float temp = world.getBiome(me.getBlockPos()).value().getTemperature();
+			if (temp < 0.1f && now - coldAt > 20L * 240) {
+				coldAt = now;
+				session.speak("cold", 0, Map.of());
+			} else if (temp >= 1.5f && now - hotAt > 20L * 240) {
+				hotAt = now;
+				session.speak("hot", 0, Map.of());
+			}
+		}
+		int level = me.experienceLevel;
+		if (lastLevel >= 0 && level > lastLevel) {
+			for (int mark : new int[]{10, 20, 30, 40, 50}) {
+				if (lastLevel < mark && level >= mark) {
+					session.speak("xp_level", 1, Map.of("level", String.valueOf(mark)));
+				}
+			}
+		}
+		lastLevel = level;
+		String hand = Registries.ITEM.getId(me.getMainHandStack().getItem()).getPath();
+		if ((hand.equals("cod") || hand.equals("salmon") || hand.equals("cooked_cod") || hand.equals("cooked_salmon") || hand.equals("tropical_fish"))
+				&& now - fishAt > 20L * 240 && b.squaredDistanceTo(me) < 64.0) {
+			fishAt = now;
+			session.speak("fish_hold", 1, Map.of());
+			Voice.playFace(b, 4, 3.0f);
+		}
+		int ride = me.isFallFlying() ? 3 : me.getVehicle() instanceof net.minecraft.entity.vehicle.BoatEntity ? 1
+				: me.getVehicle() instanceof net.minecraft.entity.passive.AbstractHorseEntity ? 2 : 0;
+		if (ride != 0 && ride != lastRide && now - rideAt > 20L * 120) {
+			rideAt = now;
+			session.speak(ride == 1 ? "ride_boat" : ride == 2 ? "ride_horse" : "fly_elytra", 1, Map.of());
+		}
+		lastRide = ride;
+	}
+
+	/** Кто-то написал в чат «Боря»: он откликается. */
+	public void onChat(String text, long now) {
+		if (now - calledAt > 20L * 25 && CALLED.matcher(text).find()) {
+			calledAt = now;
+			session.speak("called", 1, Map.of());
+		}
+	}
+
+	private long calledAt = -100000;
+	private static final java.util.regex.Pattern CALLED = java.util.regex.Pattern.compile("(?iu)(?<![а-яёa-z])(бор[яеюи]|борь\\p{L}*|borya)(?![а-яёa-z])");
 
 	private void sleep(ClientPlayerEntity me, long now) {
 		boolean sleeping = me.isSleeping();
