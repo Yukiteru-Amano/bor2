@@ -12,7 +12,6 @@ import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 
 /**
@@ -28,8 +27,7 @@ public final class Events {
 			"golden_apple", "shulker_box", "amethyst_shard", "echo_shard", "disc_fragment_5", "music_disc_pigstep", "sniffer_egg", "wind_charge");
 
 	private final Session session;
-	private final Map<String, Long> flowerAt = new HashMap<>();
-	private long flowerAnyAt = -100000;
+	private long flowerHoldAt = -100000;
 	private final Map<String, Integer> counts = new HashMap<>();
 	private boolean countsKnown;
 	private final Map<String, Long> itemAt = new HashMap<>();
@@ -57,9 +55,6 @@ public final class Events {
 		if (now % 10 == 0) {
 			items(me, now);
 			sleep(me, now);
-		}
-		if (now % 40 == 0) {
-			flowers(world, me, b, now);
 		}
 		if (now % 20 == 0) {
 			ambient(world, me, b, now);
@@ -170,6 +165,10 @@ public final class Events {
 		}
 		lastLevel = level;
 		String hand = Registries.ITEM.getId(me.getMainHandStack().getItem()).getPath();
+		if (FLOWERS.contains(hand) && now - flowerHoldAt > 20L * 240 && b.squaredDistanceTo(me) < 64.0) {
+			flowerHoldAt = now;
+			session.speak(hand.equals("wither_rose") ? "flower_hold_wither" : "flower_hold", 1, Map.of());
+		}
 		if ((hand.equals("cod") || hand.equals("salmon") || hand.equals("cooked_cod") || hand.equals("cooked_salmon") || hand.equals("tropical_fish"))
 				&& now - fishAt > 20L * 240 && b.squaredDistanceTo(me) < 64.0) {
 			fishAt = now;
@@ -212,37 +211,5 @@ public final class Events {
 			sleepStart = -1;
 		}
 		wasSleeping = sleeping;
-	}
-
-	private void flowers(ClientWorld world, ClientPlayerEntity me, BoryaEntity b, long now) {
-		if (now - flowerAnyAt < 20L * 40 || b.squaredDistanceTo(me) > 100.0) {
-			return;
-		}
-		BlockPos c = b.getBlockPos();
-		for (int dx = -3; dx <= 3; dx++) {
-			for (int dz = -3; dz <= 3; dz++) {
-				for (int dy = -1; dy <= 2; dy++) {
-					BlockPos pos = c.add(dx, dy, dz);
-					var state = world.getBlockState(pos);
-					if (state.isAir()) {
-						continue;
-					}
-					String id = Registries.BLOCK.getId(state.getBlock()).getPath();
-					if (!FLOWERS.contains(id)) {
-						continue;
-					}
-					Long last = flowerAt.get(id);
-					if (last != null && now - last < 20L * 240) {
-						continue;
-					}
-					flowerAt.put(id, now);
-					flowerAnyAt = now;
-					String tag = "flower_" + id;
-					session.speak(session.lines().has(tag) ? tag : "flower_other", 0, Map.of());
-					b.eyes().смотреть(net.minecraft.util.math.Vec3d.ofCenter(pos), false);
-					return;
-				}
-			}
-		}
 	}
 }
