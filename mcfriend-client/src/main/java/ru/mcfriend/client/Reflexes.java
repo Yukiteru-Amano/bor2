@@ -197,6 +197,39 @@ public final class Reflexes {
 		return true;
 	}
 
+	// «осматривается» (REST/SKY/MOON из оригинала): когда ты стоишь, иногда смотрит на небо, на луну или по сторонам
+	private Vec3d glancePoint;
+	private int glanceUntil;
+	private int nextGlance = 200;
+
+	private void idleGlance(ClientWorld world, BoryaEntity b, Session s, int age) {
+		java.util.Random rnd = new java.util.Random();
+		nextGlance = age + 160 + rnd.nextInt(240);
+		glanceUntil = age + 40 + rnd.nextInt(40);
+		Vec3d eye = b.getEyePos();
+		boolean overworld = world.getRegistryKey().getValue().toString().equals("minecraft:overworld");
+		double theta = world.getSkyAngle(1.0f) * Math.PI * 2.0;
+		double sunY = Math.cos(theta);
+		Vec3d sun = new Vec3d(-Math.sin(theta), sunY, 0.0);
+		if (overworld && !world.isRaining() && rnd.nextInt(3) == 0) {
+			if (sunY > 0.25) {
+				glancePoint = eye.add(sun.multiply(30.0));
+				if (rnd.nextInt(3) == 0) {
+					s.speak("look_sun", 0, Map.of());
+				}
+				return;
+			} else if (sunY < -0.25) {
+				glancePoint = eye.add(sun.multiply(-30.0));
+				if (rnd.nextInt(3) == 0) {
+					s.speak("look_moon", 0, Map.of());
+				}
+				return;
+			}
+		}
+		double ang = rnd.nextDouble() * Math.PI * 2.0;
+		glancePoint = eye.add(Math.cos(ang) * 12.0, rnd.nextDouble() * 3.0 - 1.0, Math.sin(ang) * 12.0);
+	}
+
 	private static void lookAtPoint(BoryaEntity b, Vec3d at) {
 		Vec3d now = b.eyes().точка();
 		if (now == null || now.squaredDistanceTo(at) > 1.0E-4) {
@@ -510,8 +543,18 @@ public final class Reflexes {
 		if (plan.mode == Mode.FOLLOW && age >= lookAt && BoryaOnServers.config.lookAtPlayer) {
 			lookAt = age + 4;
 			if (b.squaredDistanceTo(p) < 144.0) {
-				lookAtEntity(b, p);
-			} else if (b.eyes().кто() != null) {
+				if (age < glanceUntil && glancePoint != null) {
+					lookAtPoint(b, glancePoint); // держит взгляд в сторону, пока не пройдёт время
+				} else {
+					glancePoint = null;
+					Session gs = BoryaOnServers.session();
+					if (nowMs - stillSince > 3000 && age >= nextGlance && gs != null && !gs.talking() && !p.isSneaking()) {
+						idleGlance(mc.world, b, gs, age);
+					} else {
+						lookAtEntity(b, p);
+					}
+				}
+			} else if (b.eyes().кто() != null || b.eyes().точка() != null) {
 				b.eyes().отпустить();
 			}
 		}
@@ -521,6 +564,7 @@ public final class Reflexes {
 
 	public void reset(BoryaEntity b) {
 		Guide.reset();
+		glancePoint = null;
 		threat = null;
 		shelter = null;
 		inWater = false;

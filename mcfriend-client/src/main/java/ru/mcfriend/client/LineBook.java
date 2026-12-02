@@ -129,6 +129,8 @@ public final class LineBook {
 		emo("swim_out", 4, 13);
 		emo("rain_over", 1, 10);
 		emo("stared", 4, 3);
+		emo("look_sun", 1, 9);
+		emo("look_moon", 0, 6);
 		emo("dawn, xp_level, ride_horse", 1, 9);
 		emo("dusk", 0, 6);
 		emo("cold, hot, ride_boat", 4, 14);
