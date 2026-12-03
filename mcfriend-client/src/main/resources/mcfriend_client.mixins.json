@@ -11,7 +11,9 @@
 		"EyesAuthority",
 		"BoryaTickGuard",
 		"MovesGuard",
-		"WorldGuard"
+		"WorldGuard",
+		"WalkerWorkGuard",
+		"BreakInfoGuard"
 	],
 	"injectors": {
 		"defaultRequire": 1
