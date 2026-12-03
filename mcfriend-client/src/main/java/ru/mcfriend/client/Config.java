@@ -39,6 +39,10 @@ public final class Config {
 	public boolean biomeComments = true;
 	/** Редкие тёплые реплики «из памяти» про тебя и твоих людей. */
 	public boolean storyLines = true;
+	/** Дистанция следования: 1.0 как раньше, меньше ближе к тебе, больше дальше (0.5..2.5). */
+	public double followScale = 1.0;
+	/** С какого расстояния (в блоках) его ставит рядом с тобой, если он отстал (12..80). */
+	public int teleportFrom = 26;
 	/** Радиус, в котором считаем игрока «увиденным». */
 	public int seeRadius = 40;
 

@@ -65,6 +65,9 @@ public final class BoryaOnServers implements ClientModInitializer {
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
 			if (world.isClient && player == MinecraftClient.getInstance().player) {
 				Reflexes.noteWork(Vec3d.ofCenter(pos));
+				if (session != null) {
+					session.hits++;
+				}
 			}
 			return ActionResult.PASS;
 		});
@@ -72,6 +75,9 @@ public final class BoryaOnServers implements ClientModInitializer {
 			if (world.isClient && player == MinecraftClient.getInstance().player
 					&& player.getStackInHand(hand).getItem() instanceof BlockItem) {
 				Reflexes.noteWork(Vec3d.ofCenter(hit.getBlockPos().offset(hit.getSide())));
+				if (session != null) {
+					session.placed++;
+				}
 			}
 			return ActionResult.PASS;
 		});

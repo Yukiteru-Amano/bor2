@@ -315,6 +315,8 @@ public final class Guide {
 		list.add(new WheelShow.Ответ("cfg:care", "Заботиться (перерыв, сон)" + onOff(cf.care), true, "", "Настройки"));
 		list.add(new WheelShow.Ответ("cfg:biomeComments", "Комментировать биомы" + onOff(cf.biomeComments), true, "", "Настройки"));
 		list.add(new WheelShow.Ответ("cfg:storyLines", "Тёплые воспоминания" + onOff(cf.storyLines), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:dist", "Держится: " + (cf.followScale < 0.9 ? "ближе" : cf.followScale > 1.2 ? "дальше" : "обычно"), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:tp", "Телепорт к тебе от " + cf.teleportFrom + " бл", true, "", "Настройки"));
 		list.add(new WheelShow.Ответ("cfg:talk", "Болтливость: " + (cf.talkativeness <= 0 ? "тихо" : cf.talkativeness >= 2 ? "много" : "обычно"), true, "", "Настройки"));
 		list.add(new WheelShow.Ответ("diary:character", "Характер Бори", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:servers", "Серверы", true, "", "Дневник"));
@@ -374,6 +376,8 @@ public final class Guide {
 				case "biomeComments" -> c.biomeComments = !c.biomeComments;
 				case "storyLines" -> c.storyLines = !c.storyLines;
 				case "talk" -> c.talkativeness = (c.talkativeness + 1) % 3;
+				case "dist" -> c.followScale = c.followScale < 0.9 ? 1.0 : c.followScale > 1.2 ? 0.7 : 1.5;
+				case "tp" -> c.teleportFrom = c.teleportFrom <= 16 ? 26 : c.teleportFrom <= 26 ? 48 : 16;
 				default -> {
 				}
 			}

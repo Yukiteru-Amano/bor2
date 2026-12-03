@@ -67,6 +67,9 @@ public final class Memory {
 		/** Последние переходы режимов: «lobby → bedwars». */
 		public List<String> modeTrail;
 		public long lastEventAt;
+		/** Краткая история прошлой сессии: «сломал 80 блоков, открыл 2 новых биома». */
+		public String lastSummary;
+		public long lastSummaryAt;
 
 		public void event(String text) {
 			lastEvent = text;

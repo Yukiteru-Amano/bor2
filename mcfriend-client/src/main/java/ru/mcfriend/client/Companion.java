@@ -26,10 +26,27 @@ import net.minecraft.util.math.Vec3d;
  * не ставит, не бьёт и не берёт: это только компания и болтовня.
  */
 public final class Companion {
-	private static final double FOLLOW_NEAR = 3.2;
-	private static final double FOLLOW_FAR = 5.5;
-	private static final double SPRINT_FROM = 6.0;
-	private static final double TELEPORT_FROM = 26.0;
+	private static double scale() {
+		double v = BoryaOnServers.config.followScale;
+		return v < 0.5 ? 0.5 : Math.min(v, 2.5);
+	}
+
+	private static double followNear() {
+		return 3.2 * scale();
+	}
+
+	private static double followFar() {
+		return 5.5 * scale();
+	}
+
+	private static double sprintFrom() {
+		return 6.0 * scale();
+	}
+
+	private static double teleportFrom() {
+		double v = BoryaOnServers.config.teleportFrom;
+		return v < 12 ? 12 : Math.min(v, 80);
+	}
 
 	private static BoryaEntity current;
 
@@ -180,14 +197,26 @@ public final class Companion {
 		world = null;
 	}
 
+	/** Безопасная точка рядом с тобой: сзади, потом с боков; место свободно, под ногами твёрдо и без жидкости. */
 	private void placeNear(BoryaEntity b, ClientPlayerEntity p, double dist) {
-		double yaw = Math.toRadians(p.getYaw());
-		double x = p.getX() + Math.sin(yaw) * dist;
-		double z = p.getZ() - Math.cos(yaw) * dist;
-		b.refreshPositionAndAngles(x, p.getY(), z, p.getYaw(), 0.0f);
-		if (!b.getWorld().isSpaceEmpty(b)) {
-			b.refreshPositionAndAngles(p.getX(), p.getY(), p.getZ(), p.getYaw(), 0.0f);
+		double base = Math.toRadians(p.getYaw());
+		for (int i = 0; i < 12; i++) {
+			double ang = base + (i == 0 ? 0 : (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2) * 0.6);
+			double r = dist + (i > 5 ? 1.2 : 0.0);
+			double x = p.getX() + Math.sin(ang) * r;
+			double z = p.getZ() - Math.cos(ang) * r;
+			b.refreshPositionAndAngles(x, p.getY(), z, p.getYaw(), 0.0f);
+			if (!b.getWorld().isSpaceEmpty(b)) {
+				continue;
+			}
+			BlockPos below = BlockPos.ofFloored(x, p.getY() - 0.5, z);
+			if (b.getWorld().getBlockState(below).getCollisionShape(b.getWorld(), below).isEmpty()
+					|| !b.getWorld().getFluidState(below).isEmpty() || !b.getWorld().getFluidState(below.up()).isEmpty()) {
+				continue;
+			}
+			return;
 		}
+		b.refreshPositionAndAngles(p.getX(), p.getY(), p.getZ(), p.getYaw(), 0.0f);
 	}
 
 	public void tick(MinecraftClient mc) {
@@ -200,7 +229,7 @@ public final class Companion {
 		Vec3d you = p.getPos();
 		double dist = Math.hypot(you.x - me.x, you.z - me.z);
 
-		if ((dist > TELEPORT_FROM && stayAt == null) || Math.abs(you.y - me.y) > 14 || me.y < mc.world.getBottomY() - 8) {
+		if ((dist > teleportFrom() && stayAt == null) || Math.abs(you.y - me.y) > 14 || me.y < mc.world.getBottomY() - 8) {
 			resetEngine(b);
 			placeNear(b, p, 2.5);
 			vy = 0;
@@ -208,7 +237,7 @@ public final class Companion {
 			if (nowMs - leftBehindMs > 90000) {
 				leftBehindMs = nowMs;
 				Session s = BoryaOnServers.session();
-				if (s != null && dist > TELEPORT_FROM) {
+				if (s != null && dist > teleportFrom()) {
 					s.speak("left_behind", 1, java.util.Map.of());
 				}
 			}
@@ -276,15 +305,15 @@ public final class Companion {
 			}
 		} else {
 			// «догоняет»: тот же флаг, по которому оригинальный Боря бежит за хозяином (и подпрыгивает на бегу)
-			b.догоняет(dist > SPRINT_FROM);
+			b.догоняет(dist > sprintFrom());
 
-			if (dist > FOLLOW_FAR) {
+			if (dist > followFar()) {
 				calm = 0;
 				boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 36.0;
 				if ((!walking && age - lastOrder > 10) || (stale && age - lastOrder > 30)) {
 					order(b, mc, foot);
 				}
-			} else if (dist < FOLLOW_NEAR && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
+			} else if (dist < followNear() && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
 				// подошли достаточно близко: хватит идти
 				resetEngine(b);
 				lastGoal = null;
@@ -317,7 +346,7 @@ public final class Companion {
 
 		// если ты далеко, а он стоит на месте больше 2 секунд, подключаем простой ходок (хотя бы пойдёт и с анимацией)
 		Vec3d now = b.getPos();
-		if (!guiding && dist > FOLLOW_FAR && now.squaredDistanceTo(lastTickPos) < 0.0001) {
+		if (!guiding && dist > followFar() && now.squaredDistanceTo(lastTickPos) < 0.0001) {
 			idleStreak++;
 		} else {
 			idleStreak = 0;
@@ -331,7 +360,7 @@ public final class Companion {
 			simpleTick(mc, p);
 		}
 		// диагностика: раз в 5 секунд, пока он далеко (не больше 40 строк за запуск)
-		if (dist > FOLLOW_FAR && b.age % 100 == 0 && diagLines < 40) {
+		if (dist > followFar() && b.age % 100 == 0 && diagLines < 40) {
 			diagLines++;
 			Route r = b.getRoute();
 			BoryaOnServers.LOG.info(
@@ -344,7 +373,7 @@ public final class Companion {
 
 		// сторожок: ты далеко, а он почти не двигается (яма, вода, дерево): движок застрял, ставим его рядом с тобой
 		Vec3d pos = b.getPos();
-		if (guiding || dist <= FOLLOW_FAR || pos.squaredDistanceTo(watchPos) > 1.0) {
+		if (guiding || dist <= followFar() || pos.squaredDistanceTo(watchPos) > 1.0) {
 			watchPos = pos;
 			watchAge = b.age;
 		} else if (b.age - watchAge > 120) {
@@ -359,7 +388,7 @@ public final class Companion {
 		}
 
 		// дороги нет слишком долго: подтянемся простым способом, чтобы не бросать тебя
-		if (!guiding && dist > FOLLOW_FAR && !walkingNow(b) && !b.pondering()) {
+		if (!guiding && dist > followFar() && !walkingNow(b) && !b.pondering()) {
 			if (++noRoute > 80) {
 				simpleTick(mc, p);
 			}
@@ -408,10 +437,10 @@ public final class Companion {
 		double speed = 0;
 		double tx = 0;
 		double tz = 0;
-		if (dist > FOLLOW_FAR || (wander == null && dist > FOLLOW_NEAR && calm <= 0)) {
+		if (dist > followFar() || (wander == null && dist > followNear() && calm <= 0)) {
 			tx = dx / dist;
 			tz = dz / dist;
-			speed = dist > SPRINT_FROM ? 0.27 : 0.2;
+			speed = dist > sprintFrom() ? 0.27 : 0.2;
 			wander = null;
 			calm = 0;
 		} else {

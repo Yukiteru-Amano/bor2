@@ -230,6 +230,7 @@ public final class Events {
 			return;
 		}
 		BoryaOnServers.memory.biomeSet().add(full);
+		session.newBiomes++;
 		BoryaOnServers.memory.bump("curiosity", 0.02);
 		BoryaOnServers.memory.bump("activity", 0.01);
 		biomeAt = now;
@@ -259,7 +260,12 @@ public final class Events {
 		long minutes = (System.currentTimeMillis() - startMs) / 60000L;
 		if (minutes >= nextCareMin) {
 			nextCareMin = (minutes / 60 + 1) * 60;
-			session.speak(minutes >= 180 ? "care_long" : "care_break", 1, Map.of("h", String.valueOf(minutes / 60)));
+			String recap = session.recap();
+			if (recap != null && session.random().nextInt(2) == 0) {
+				session.speak("story_recap", 1, Map.of("recap", recap, "h", String.valueOf(minutes / 60)));
+			} else {
+				session.speak(minutes >= 180 ? "care_long" : "care_break", 1, Map.of("h", String.valueOf(minutes / 60)));
+			}
 			return;
 		}
 		int hour = java.time.LocalTime.now().getHour();

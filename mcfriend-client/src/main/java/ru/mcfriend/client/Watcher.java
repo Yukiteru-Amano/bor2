@@ -166,6 +166,7 @@ public final class Watcher {
 		modeSpokeAt.put(found, now);
 		Memory.ServerRec rec = session.record();
 		int seen = rec.modes.merge(found, 1, Integer::sum);
+		session.modesNow.add(found);
 		String tag = "mode_" + found;
 		if (seen > 1 && session.lines().has(tag + "_again")) {
 			tag = tag + "_again";
@@ -234,6 +235,9 @@ public final class Watcher {
 				nearSecs.put(nick, 1);
 				longNearSaid.remove(nick);
 				pr.meetings++;
+				if (pr.meetings == 1) {
+					session.newPlayers++;
+				}
 				if (pr.meetings == 1 || pr.rel < 0) {
 					Reflexes.shyOf(other, nearNow.size());
 				}
@@ -362,6 +366,7 @@ public final class Watcher {
 			Memory.ServerRec rec = session.record();
 			rec.deaths++;
 			rec.event("ты тут погибал");
+			session.deathsNow++;
 			BoryaOnServers.memory.bump("caution", 0.03);
 			try {
 				net.minecraft.util.math.BlockPos dp = me.getBlockPos();

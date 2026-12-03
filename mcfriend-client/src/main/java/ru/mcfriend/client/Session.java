@@ -65,6 +65,44 @@ public final class Session {
 		return serverKey;
 	}
 
+	/** Счётчики этой сессии: из них Боря складывает «историю» (за час и в прошлый раз). */
+	public int hits;
+	public int placed;
+	public int deathsNow;
+	public int newPlayers;
+	public int newBiomes;
+	public final java.util.LinkedHashSet<String> modesNow = new java.util.LinkedHashSet<>();
+
+	private static String plural(int n, String one, String few, String many) {
+		int a = n % 100;
+		int b = n % 10;
+		return n + " " + (a >= 11 && a <= 14 ? many : b == 1 ? one : b >= 2 && b <= 4 ? few : many);
+	}
+
+	/** Короткая история сессии одной фразой или null, если рассказывать нечего. */
+	public String recap() {
+		java.util.List<String> parts = new java.util.ArrayList<>();
+		if (hits >= 20) {
+			parts.add("сломал " + plural(hits, "блок", "блока", "блоков"));
+		}
+		if (placed >= 10) {
+			parts.add("поставил " + plural(placed, "блок", "блока", "блоков"));
+		}
+		if (newBiomes > 0) {
+			parts.add("открыл " + plural(newBiomes, "новый биом", "новых биома", "новых биомов"));
+		}
+		if (newPlayers > 0) {
+			parts.add("познакомился с " + plural(newPlayers, "новым игроком", "новыми игроками", "новыми игроками"));
+		}
+		if (deathsNow > 0) {
+			parts.add("погиб " + plural(deathsNow, "раз", "раза", "раз"));
+		}
+		if (modesNow.size() >= 2) {
+			parts.add("прошёл режимы: " + String.join(", ", modesNow));
+		}
+		return parts.isEmpty() ? null : String.join(", ", parts);
+	}
+
 	public Memory.ServerRec record() {
 		return rec;
 	}
@@ -208,6 +246,11 @@ public final class Session {
 			vars.put("last_event", rec.lastEvent);
 			tag = "join_recall";
 		}
+		if (previousVisits > 0 && rec.lastSummary != null && nowMs - rec.lastSummaryAt < 30L * 86_400_000L
+				&& tag.startsWith("join_") && !tag.equals("join_quick") && random.nextInt(10) < 4) {
+			vars.put("last_summary", rec.lastSummary);
+			tag = "join_summary";
+		}
 		speak(tag, 2, vars);
 	}
 
@@ -252,6 +295,11 @@ public final class Session {
 	public void end() {
 		long now = System.currentTimeMillis();
 		rec.lastLeave = now;
+		String summary = recap();
+		if (summary != null) {
+			rec.lastSummary = summary;
+			rec.lastSummaryAt = now;
+		}
 		rec.minutes += Math.max(0, (now - joinedMs) / 60_000L);
 		BoryaOnServers.memory.save();
 		if (companion.present()) {
