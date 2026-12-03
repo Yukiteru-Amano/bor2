@@ -84,4 +84,26 @@ public final class Diary {
 		line(p, "§eАктивность " + bar(m.activity));
 		line(p, "§7Меняется медленно: новые биомы и осмотры мобов будят любопытство, смерти делают осторожнее.");
 	}
+
+	public static void here(MinecraftClient mc, Memory.ServerRec r) {
+		ClientPlayerEntity p = mc.player;
+		if (p == null) {
+			return;
+		}
+		line(p, "§6— Что Боря помнит про этот сервер —");
+		line(p, "§7Заходов: " + r.visits + " · времени: " + (r.minutes / 60) + " ч " + (r.minutes % 60) + " мин · смертей: " + r.deaths);
+		if (r.lastEvent != null) {
+			line(p, "§eПоследнее событие: §7" + r.lastEvent + " (" + DATE.format(Instant.ofEpochMilli(r.lastEventAt)) + ")");
+		}
+		if (r.lastSummary != null) {
+			line(p, "§eПрошлая сессия: §7ты " + r.lastSummary);
+		}
+		if (r.modeTrail != null && !r.modeTrail.isEmpty()) {
+			line(p, "§eРежимы: §7" + String.join("; ", r.modeTrail));
+		}
+		if (r.unknownModes != null && !r.unknownModes.isEmpty()) {
+			line(p, "§eНе понял режимы: §7" + String.join(", ", r.unknownModes));
+		}
+		line(p, "§7Меток: " + r.wps().size() + " · игроков запомнено: " + r.players.size());
+	}
 }

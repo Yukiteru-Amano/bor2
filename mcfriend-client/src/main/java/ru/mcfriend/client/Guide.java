@@ -318,6 +318,7 @@ public final class Guide {
 		list.add(new WheelShow.Ответ("cfg:dist", "Держится: " + (cf.followScale < 0.9 ? "ближе" : cf.followScale > 1.2 ? "дальше" : "обычно"), true, "", "Настройки"));
 		list.add(new WheelShow.Ответ("cfg:tp", "Телепорт к тебе от " + cf.teleportFrom + " бл", true, "", "Настройки"));
 		list.add(new WheelShow.Ответ("cfg:talk", "Болтливость: " + (cf.talkativeness <= 0 ? "тихо" : cf.talkativeness >= 2 ? "много" : "обычно"), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("diary:here", "Этот сервер", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:character", "Характер Бори", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:servers", "Серверы", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:players", "Игроки здесь", true, "", "Дневник"));
@@ -344,6 +345,8 @@ public final class Guide {
 			say("guide_stop", 1, Map.of());
 		} else if (id.startsWith("game:")) {
 			Games.play(id.substring(5));
+		} else if (id.equals("diary:here")) {
+			Diary.here(mc, rec);
 		} else if (id.equals("diary:character")) {
 			Diary.character(mc);
 		} else if (id.equals("diary:servers")) {
