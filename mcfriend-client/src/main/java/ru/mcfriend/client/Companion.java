@@ -274,7 +274,7 @@ public final class Companion {
 		Reflexes.Plan plan = reflexes.tick(mc, b, p, walking);
 		// при ведении Боря нарочно стоит или идёт далеко от тебя: запасные «подтяни к игроку» ему не нужны
 		boolean guiding = plan.mode == Reflexes.Mode.GUIDE || stayAt != null;
-		BlockPos foot = p.getBlockPos();
+		BlockPos foot = approachCell(b, p);
 		if (plan.mode != Reflexes.Mode.FOLLOW) {
 			// прячется от врага или смотрит, как ты строишь: идём в нужную точку и приседаем
 			b.догоняет(plan.run);
@@ -310,7 +310,7 @@ public final class Companion {
 			if (dist > followFar()) {
 				calm = 0;
 				boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 36.0;
-				if ((!walking && age - lastOrder > 10) || (stale && age - lastOrder > 30)) {
+				if ((!walking && age - lastOrder > 10 + backoffTicks()) || (stale && age - lastOrder > 30 + backoffTicks())) {
 					order(b, mc, foot);
 				}
 			} else if (dist < followNear() && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
@@ -412,7 +412,36 @@ public final class Companion {
 		}
 	}
 
+	/**
+	 * Куда идти за тобой: не в твою клетку (там может быть вода, уступ или просто ты), а в точку в паре блоков от тебя
+	 * со стороны, откуда он идёт. Так он не наступает на игрока и не бьётся в «не встать».
+	 */
+	private static BlockPos approachCell(BoryaEntity b, ClientPlayerEntity p) {
+		double dx = b.getX() - p.getX();
+		double dz = b.getZ() - p.getZ();
+		double len = Math.hypot(dx, dz);
+		if (len < 3.5) {
+			return p.getBlockPos();
+		}
+		double k = 2.5 / len;
+		return BlockPos.ofFloored(p.getX() + dx * k, p.getY(), p.getZ() + dz * k);
+	}
+
+	private Vec3d orderPos = Vec3d.ZERO;
+	private int failedOrders;
+
+	/** Пауза между приказами растёт, если прошлые приказы никуда его не привели (цель недостижима). */
+	private int backoffTicks() {
+		return Math.min(failedOrders, 8) * 15;
+	}
+
 	private void order(BoryaEntity b, MinecraftClient mc, BlockPos target) {
+		if (b.getPos().squaredDistanceTo(orderPos) < 2.25 && b.age - lastOrder < 100) {
+			failedOrders++;
+		} else {
+			failedOrders = 0;
+		}
+		orderPos = b.getPos();
 		BlockPos spot = Terrain.footing(mc.world, target, b.body().height());
 		lastOrder = b.age;
 		lastGoal = spot;
