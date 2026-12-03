@@ -31,6 +31,14 @@ public final class Config {
 	public boolean inspectMobs = true;
 	/** Боря прячется от дождя под крышу, если ты стоишь на месте. */
 	public boolean rainShelter = true;
+	/** Болтливость: 0 тихо, 1 обычно, 2 много (меняет, как часто он говорит от нечего делать). */
+	public int talkativeness = 1;
+	/** Напоминания про перерыв и сон. */
+	public boolean care = true;
+	/** Комментарии про новые биомы. */
+	public boolean biomeComments = true;
+	/** Редкие тёплые реплики «из памяти» про тебя и твоих людей. */
+	public boolean storyLines = true;
 	/** Радиус, в котором считаем игрока «увиденным». */
 	public int seeRadius = 40;
 
@@ -49,5 +57,14 @@ public final class Config {
 			BoryaOnServers.LOG.warn("Не удалось прочитать/записать {}: {}", file, e.toString());
 		}
 		return config;
+	}
+
+	public void save() {
+		Path file = FabricLoader.getInstance().getConfigDir().resolve("mcfriend_client.json");
+		try {
+			Files.writeString(file, GSON.toJson(this), StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			BoryaOnServers.LOG.warn("Не удалось сохранить {}: {}", file, e.toString());
+		}
 	}
 }

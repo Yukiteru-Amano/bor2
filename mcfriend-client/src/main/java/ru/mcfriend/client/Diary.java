@@ -66,4 +66,22 @@ public final class Diary {
 			line(p, "§e" + e.getKey() + mark + "§7 · встреч " + r.meetings + " · рядом " + (r.nearSeconds / 60) + " мин");
 		}
 	}
+
+	private static String bar(double v) {
+		int n = (int) Math.round(v * 10);
+		return "§a" + "█".repeat(Math.max(0, n)) + "§8" + "█".repeat(Math.max(0, 10 - n));
+	}
+
+	public static void character(MinecraftClient mc) {
+		ClientPlayerEntity p = mc.player;
+		if (p == null) {
+			return;
+		}
+		Memory m = BoryaOnServers.memory;
+		line(p, "§6— Характер Бори —");
+		line(p, "§eЛюбопытство " + bar(m.curiosity));
+		line(p, "§eОсторожность " + bar(m.caution));
+		line(p, "§eАктивность " + bar(m.activity));
+		line(p, "§7Меняется медленно: новые биомы и осмотры мобов будят любопытство, смерти делают осторожнее.");
+	}
 }

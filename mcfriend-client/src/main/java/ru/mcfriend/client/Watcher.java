@@ -84,7 +84,8 @@ public final class Watcher {
 		events.tick(mc, now);
 
 		if (now >= idleAt) {
-			idleAt = now + 20L * (cfg.idleMinSeconds + session.random().nextInt(Math.max(1, cfg.idleMaxSeconds - cfg.idleMinSeconds)));
+			double talk = cfg.talkativeness <= 0 ? 2.5 : cfg.talkativeness >= 2 ? 0.5 : 1.0;
+			idleAt = now + (long) (20L * talk * (cfg.idleMinSeconds + session.random().nextInt(Math.max(1, cfg.idleMaxSeconds - cfg.idleMinSeconds))));
 			session.speak("idle", 0, Map.of());
 		}
 	}
@@ -361,6 +362,7 @@ public final class Watcher {
 			Memory.ServerRec rec = session.record();
 			rec.deaths++;
 			rec.event("ты тут погибал");
+			BoryaOnServers.memory.bump("caution", 0.03);
 			try {
 				net.minecraft.util.math.BlockPos dp = me.getBlockPos();
 				rec.addWp("Смерть", mc.world.getRegistryKey().getValue().toString(), dp.getX(), dp.getY(), dp.getZ(), true);

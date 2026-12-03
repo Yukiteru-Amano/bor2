@@ -62,6 +62,10 @@ public final class Guide {
 		lookAtPlayer = false;
 	}
 
+	private static String onOff(boolean v) {
+		return v ? " · вкл" : " · выкл";
+	}
+
 	private static String dimOf(ClientWorld w) {
 		return w.getRegistryKey().getValue().toString();
 	}
@@ -300,6 +304,19 @@ public final class Guide {
 		list.add(new WheelShow.Ответ("game:coin:heads", "Орёл", true, "", "Играем/Монетка"));
 		list.add(new WheelShow.Ответ("game:coin:tails", "Решка", true, "", "Играем/Монетка"));
 		list.add(new WheelShow.Ответ("game:yesno", "Да или нет?", true, "", "Играем"));
+		boolean stay = s.companion().staying();
+		list.add(new WheelShow.Ответ("ord:call", "Ко мне", true, "", "Приказы"));
+		list.add(new WheelShow.Ответ(stay ? "ord:follow" : "ord:stay", stay ? "Иди за мной" : "Жди здесь", true, "", "Приказы"));
+		list.add(new WheelShow.Ответ("ord:hide", BoryaOnServers.hidden ? "Показаться" : "Спрятаться", true, "", "Приказы"));
+		Config cf = BoryaOnServers.config;
+		list.add(new WheelShow.Ответ("cfg:lookAtPlayer", "Смотреть на меня" + onOff(cf.lookAtPlayer), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:inspectMobs", "Осматривать мобов" + onOff(cf.inspectMobs), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:rainShelter", "Прятаться от дождя" + onOff(cf.rainShelter), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:care", "Заботиться (перерыв, сон)" + onOff(cf.care), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:biomeComments", "Комментировать биомы" + onOff(cf.biomeComments), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:storyLines", "Тёплые воспоминания" + onOff(cf.storyLines), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("cfg:talk", "Болтливость: " + (cf.talkativeness <= 0 ? "тихо" : cf.talkativeness >= 2 ? "много" : "обычно"), true, "", "Настройки"));
+		list.add(new WheelShow.Ответ("diary:character", "Характер Бори", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:servers", "Серверы", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:players", "Игроки здесь", true, "", "Дневник"));
 		list.add(new WheelShow.Ответ("diary:forget_server", "Забыть этот сервер", true, "", "Дневник/Забыть (осторожно)"));
@@ -325,8 +342,43 @@ public final class Guide {
 			say("guide_stop", 1, Map.of());
 		} else if (id.startsWith("game:")) {
 			Games.play(id.substring(5));
+		} else if (id.equals("diary:character")) {
+			Diary.character(mc);
 		} else if (id.equals("diary:servers")) {
 			Diary.servers(mc);
+		} else if (id.startsWith("ord:")) {
+			switch (id) {
+				case "ord:call" -> s.companion().orderCall(mc);
+				case "ord:stay" -> {
+					s.companion().orderStay();
+					p.sendMessage(Text.literal("[Боря] ждёт здесь"), true);
+				}
+				case "ord:follow" -> {
+					s.companion().orderFollow();
+					p.sendMessage(Text.literal("[Боря] идёт за тобой"), true);
+				}
+				case "ord:hide" -> {
+					BoryaOnServers.hidden = !BoryaOnServers.hidden;
+					p.sendMessage(Text.literal(BoryaOnServers.hidden ? "[Боря] спрятался" : "[Боря] вернулся"), true);
+				}
+				default -> {
+				}
+			}
+		} else if (id.startsWith("cfg:")) {
+			Config c = BoryaOnServers.config;
+			switch (id.substring(4)) {
+				case "lookAtPlayer" -> c.lookAtPlayer = !c.lookAtPlayer;
+				case "inspectMobs" -> c.inspectMobs = !c.inspectMobs;
+				case "rainShelter" -> c.rainShelter = !c.rainShelter;
+				case "care" -> c.care = !c.care;
+				case "biomeComments" -> c.biomeComments = !c.biomeComments;
+				case "storyLines" -> c.storyLines = !c.storyLines;
+				case "talk" -> c.talkativeness = (c.talkativeness + 1) % 3;
+				default -> {
+				}
+			}
+			c.save();
+			p.sendMessage(Text.literal("[Боря] настройка сохранена"), true);
 		} else if (id.equals("diary:forget_server")) {
 			rec.players.clear();
 			rec.wps().clear();

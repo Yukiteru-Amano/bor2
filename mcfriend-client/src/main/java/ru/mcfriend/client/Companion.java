@@ -83,6 +83,36 @@ public final class Companion {
 	public static volatile boolean noWork = false;
 	/** Истина только внутри тика локального Бори: клиентский мир в это время менять нельзя (WorldGuard). */
 	public static volatile boolean ticking = false;
+	/** Приказ «жди здесь»: точка, где он стоит, пока ты не позовёшь. */
+	private volatile Vec3d stayAt;
+
+	public boolean staying() {
+		return stayAt != null;
+	}
+
+	/** Приказ из колеса «Ко мне»: поставить рядом и снять «жди». */
+	public void orderCall(MinecraftClient mc) {
+		if (!present() || mc.player == null) {
+			return;
+		}
+		stayAt = null;
+		resetEngine(borya);
+		lastGoal = null;
+		placeNear(borya, mc.player, 2.5);
+		vy = 0;
+	}
+
+	public void orderStay() {
+		if (present()) {
+			stayAt = borya.getPos();
+			resetEngine(borya);
+			lastGoal = null;
+		}
+	}
+
+	public void orderFollow() {
+		stayAt = null;
+	}
 
 	public static boolean ownsWorld(net.minecraft.world.World w) {
 		return eyesLocal && current != null && current.getWorld() == w;
@@ -114,6 +144,7 @@ public final class Companion {
 			return;
 		}
 		despawn();
+		stayAt = null;
 		eyesLocal = BoryaOnServers.config.localFace;
 		noWork = true;
 		BoryaEntity b = new BoryaEntity(ModEntities.BORYA, w);
@@ -169,7 +200,7 @@ public final class Companion {
 		Vec3d you = p.getPos();
 		double dist = Math.hypot(you.x - me.x, you.z - me.z);
 
-		if (dist > TELEPORT_FROM || Math.abs(you.y - me.y) > 14 || me.y < mc.world.getBottomY() - 8) {
+		if ((dist > TELEPORT_FROM && stayAt == null) || Math.abs(you.y - me.y) > 14 || me.y < mc.world.getBottomY() - 8) {
 			resetEngine(b);
 			placeNear(b, p, 2.5);
 			vy = 0;
@@ -213,7 +244,7 @@ public final class Companion {
 
 		Reflexes.Plan plan = reflexes.tick(mc, b, p, walking);
 		// при ведении Боря нарочно стоит или идёт далеко от тебя: запасные «подтяни к игроку» ему не нужны
-		boolean guiding = plan.mode == Reflexes.Mode.GUIDE;
+		boolean guiding = plan.mode == Reflexes.Mode.GUIDE || stayAt != null;
 		BlockPos foot = p.getBlockPos();
 		if (plan.mode != Reflexes.Mode.FOLLOW) {
 			// прячется от врага или смотрит, как ты строишь: идём в нужную точку и приседаем
@@ -232,6 +263,16 @@ public final class Companion {
 					resetEngine(b);
 					lastGoal = null;
 				}
+			}
+		} else if (stayAt != null) {
+			// приказ «жди здесь»: стоит на месте (возвращается, если оттолкнули), иногда осматривается взглядом на игрока
+			b.догоняет(false);
+			double toStay = b.getPos().distanceTo(stayAt);
+			if (toStay > 2.5 && !walking && age - lastOrder > 20) {
+				order(b, mc, BlockPos.ofFloored(stayAt));
+			} else if (toStay <= 1.2 && walking) {
+				resetEngine(b);
+				lastGoal = null;
 			}
 		} else {
 			// «догоняет»: тот же флаг, по которому оригинальный Боря бежит за хозяином (и подпрыгивает на бегу)

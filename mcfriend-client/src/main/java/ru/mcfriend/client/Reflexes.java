@@ -83,7 +83,7 @@ public final class Reflexes {
 	/** Вызывается, когда рядом впервые увидели незнакомого игрока. */
 	public static void shyOf(Entity other, int playersNear) {
 		long now = System.currentTimeMillis();
-		if (playersNear > 3 || now < shyCooldownMs || Math.random() < 0.25) {
+		if (playersNear > 3 || now < shyCooldownMs || Math.random() < 0.4 - BoryaOnServers.memory.caution * 0.3) {
 			return; // в лобби с толпой не прячемся, а то будет сидеть за тобой весь день
 		}
 		shyTarget = other;
@@ -204,7 +204,7 @@ public final class Reflexes {
 
 	private void idleGlance(ClientWorld world, BoryaEntity b, Session s, int age) {
 		java.util.Random rnd = new java.util.Random();
-		nextGlance = age + 160 + rnd.nextInt(240);
+		nextGlance = age + (int) ((160 + rnd.nextInt(240)) * (1.5 - BoryaOnServers.memory.activity));
 		glanceUntil = age + 40 + rnd.nextInt(40);
 		Vec3d eye = b.getEyePos();
 		boolean overworld = world.getRegistryKey().getValue().toString().equals("minecraft:overworld");
@@ -349,7 +349,7 @@ public final class Reflexes {
 		}
 		if (inspect != null && (nowMs > inspectUntilMs || !inspect.isAlive() || inspect.isRemoved() || inspect.squaredDistanceTo(p) > 196.0)) {
 			inspect = null;
-			inspectCooldownMs = nowMs + INSPECT_COOLDOWN_MS;
+			inspectCooldownMs = nowMs + (long) (INSPECT_COOLDOWN_MS * (1.5 - BoryaOnServers.memory.curiosity));
 		}
 		if (inspect == null) {
 			if (nowMs < inspectCooldownMs || age < inspectScanAt || b.squaredDistanceTo(p) > 64.0) {
@@ -373,6 +373,7 @@ public final class Reflexes {
 			}
 			inspect = best;
 			inspectUntilMs = nowMs + INSPECT_FOR_MS;
+			BoryaOnServers.memory.bump("curiosity", 0.004);
 			inspectSaid = false;
 			inspected.add(best.getUuid());
 			while (inspected.size() > 60) {

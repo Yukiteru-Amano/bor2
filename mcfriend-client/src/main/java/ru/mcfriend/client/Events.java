@@ -213,6 +213,9 @@ public final class Events {
 
 	/** Новый для тебя биом: Боря впервые комментирует (запоминает биомы на всех серверах). */
 	private void biome(ClientWorld world, ClientPlayerEntity me, long now) {
+		if (!BoryaOnServers.config.biomeComments) {
+			return;
+		}
 		var entry = world.getBiome(me.getBlockPos());
 		var key = entry.getKey();
 		if (key.isEmpty()) {
@@ -227,6 +230,8 @@ public final class Events {
 			return;
 		}
 		BoryaOnServers.memory.biomeSet().add(full);
+		BoryaOnServers.memory.bump("curiosity", 0.02);
+		BoryaOnServers.memory.bump("activity", 0.01);
 		biomeAt = now;
 		session.saveSoon();
 		String group = biomeGroup(key.get().getValue().getPath());
@@ -239,7 +244,7 @@ public final class Events {
 
 	/** Редкая тёплая реплика «из памяти» примерно раз в полчаса игры. */
 	private void story(long now) {
-		if (now < storyAt || session.talking()) {
+		if (!BoryaOnServers.config.storyLines || now < storyAt || session.talking()) {
 			return;
 		}
 		storyAt = now + 20L * 60 * (25 + session.random().nextInt(20));
@@ -248,6 +253,9 @@ public final class Events {
 
 	/** Забота: напоминания размяться и лечь спать (по настоящему времени). */
 	private void care() {
+		if (!BoryaOnServers.config.care) {
+			return;
+		}
 		long minutes = (System.currentTimeMillis() - startMs) / 60000L;
 		if (minutes >= nextCareMin) {
 			nextCareMin = (minutes / 60 + 1) * 60;

@@ -134,6 +134,25 @@ public final class Memory {
 		return greeted;
 	}
 
+	/** Характер Бори: медленно меняется от того, что ты делаешь (0.1..0.9). */
+	public double curiosity = 0.5;
+	public double caution = 0.5;
+	public double activity = 0.5;
+
+	public void bump(String trait, double delta) {
+		switch (trait) {
+			case "curiosity" -> curiosity = clampTrait(curiosity + delta);
+			case "caution" -> caution = clampTrait(caution + delta);
+			case "activity" -> activity = clampTrait(activity + delta);
+			default -> {
+			}
+		}
+	}
+
+	private static double clampTrait(double v) {
+		return Math.max(0.1, Math.min(0.9, v));
+	}
+
 	private transient Path file;
 
 	public static Memory load() {
