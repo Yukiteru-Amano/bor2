@@ -24,6 +24,9 @@ public final class Watcher {
 
 	// режим сервера
 	private String mode = "";
+	private String candidate = "";
+	private int candidateCount;
+	private String unknownSaid = "";
 	private long modeSince;
 	private final Map<String, Long> modeSpokeAt = new HashMap<>();
 
@@ -113,6 +116,29 @@ public final class Watcher {
 				break;
 			}
 		}
+		// режим подтверждается только после ~6 секунд подряд (дальше не мигаем лобби/игра на каждом экране загрузки)
+		if (!found.equals(candidate)) {
+			candidate = found;
+			candidateCount = 1;
+			return;
+		}
+		if (candidateCount < 3) {
+			candidateCount++;
+			return;
+		}
+		if (found.isEmpty() && !title.isBlank() && !title.equals(unknownSaid) && now - modeSince > 20L * 30 && mode.isEmpty()) {
+			// режим не узнал: честно говорим один раз за заголовок и сохраняем название, чтобы потом научить
+			unknownSaid = title;
+			Memory.ServerRec urec = session.record();
+			if (urec.unknownModes == null) {
+				urec.unknownModes = new java.util.ArrayList<>();
+			}
+			if (!urec.unknownModes.contains(title.strip()) && urec.unknownModes.size() < 20) {
+				urec.unknownModes.add(title.strip());
+				session.saveSoon();
+			}
+			session.speak("mode_unknown", 0, Map.of("mode", title.strip()));
+		}
 		if (found.equals(mode)) {
 			return;
 		}
@@ -121,6 +147,16 @@ public final class Watcher {
 		modeSince = now;
 		if (found.isEmpty()) {
 			return;
+		}
+		if (!previous.isEmpty()) {
+			Memory.ServerRec trail = session.record();
+			if (trail.modeTrail == null) {
+				trail.modeTrail = new java.util.ArrayList<>();
+			}
+			trail.modeTrail.add(previous + " → " + found);
+			while (trail.modeTrail.size() > 10) {
+				trail.modeTrail.remove(0);
+			}
 		}
 		Long last = modeSpokeAt.get(found);
 		if (last != null && now - last < 20L * 60 * 3) {
@@ -136,7 +172,7 @@ public final class Watcher {
 		if (!session.lines().has(tag)) {
 			tag = "mode_other";
 		}
-		session.speak(tag, 1, Map.of("mode", title.isBlank() ? found : title.strip(), "n", String.valueOf(seen)));
+		session.speak(tag, 1, Map.of("mode", title.isBlank() ? found : title.strip(), "n", String.valueOf(seen), "last_mode", previous.isEmpty() ? "лобби" : previous));
 		session.saveSoon();
 	}
 

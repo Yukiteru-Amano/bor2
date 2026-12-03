@@ -62,6 +62,10 @@ public final class Memory {
 		public int nextWp = 1;
 		/** Последнее значимое событие на этом сервере (для «а помнишь, в прошлый раз…»). */
 		public String lastEvent;
+		/** Названия таблиц, режим которых не распознан (чтобы потом научить). */
+		public List<String> unknownModes;
+		/** Последние переходы режимов: «lobby → bedwars». */
+		public List<String> modeTrail;
 		public long lastEventAt;
 
 		public void event(String text) {

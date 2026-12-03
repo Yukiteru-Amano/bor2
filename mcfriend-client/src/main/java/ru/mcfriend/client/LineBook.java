@@ -150,6 +150,7 @@ public final class LineBook {
 		emo("biome_caves", 3, 6);
 		emo("biome_end_biome", 2, 6);
 		emo("story", 0, 9);
+		emo("mode_unknown", 3, 8);
 		emo("join_recall", 3, 8);
 		emo("player_back", 1, 9);
 		emo("holiday_apr1", 1, 4);
