@@ -60,6 +60,14 @@ public final class Memory {
 		public Map<String, PlayerRec> players = new LinkedHashMap<>();
 		public List<Waypoint> waypoints = new ArrayList<>();
 		public int nextWp = 1;
+		/** Последнее значимое событие на этом сервере (для «а помнишь, в прошлый раз…»). */
+		public String lastEvent;
+		public long lastEventAt;
+
+		public void event(String text) {
+			lastEvent = text;
+			lastEventAt = System.currentTimeMillis();
+		}
 
 		public List<Waypoint> wps() {
 			if (waypoints == null) {

@@ -382,6 +382,7 @@ public final class Guide {
 		} else if (id.startsWith("mem:")) {
 			BlockPos pos = p.getBlockPos();
 			Memory.Waypoint w = rec.addWp(id.substring(4), dimOf(mc.world), pos.getX(), pos.getY(), pos.getZ(), false);
+			rec.event("ты запоминал место «" + w.name + "»");
 			s.saveSoon();
 			say("guide_saved", 2, Map.of("wp", w.name, "dist", "0"));
 		} else if (id.startsWith("del:")) {

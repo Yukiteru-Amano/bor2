@@ -198,7 +198,17 @@ public final class Session {
 				tag = hostTag;
 			}
 		}
-		speak(tag, 2, Map.of("days", String.valueOf(daysAway)));
+		Memory.ServerRec rec = record();
+		Map<String, String> vars = new java.util.HashMap<>();
+		vars.put("days", String.valueOf(daysAway));
+		vars.put("hours", String.valueOf(rec.minutes / 60));
+		// «а помнишь…»: только про реально сохранённое событие и не старше месяца
+		if (previousVisits > 0 && rec.lastEvent != null && nowMs - rec.lastEventAt < 30L * 86_400_000L
+				&& tag.startsWith("join_") && !tag.equals("join_quick") && random.nextInt(10) < 4) {
+			vars.put("last_event", rec.lastEvent);
+			tag = "join_recall";
+		}
+		speak(tag, 2, vars);
 	}
 
 	/** Что за сервер по адресу: aternos / free / ip / local / big / null (обычный). */

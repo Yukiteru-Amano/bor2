@@ -77,17 +77,29 @@ public final class LineBook {
 		}
 		List<Integer> last = recent.computeIfAbsent(tag, t -> new ArrayList<>());
 		int keep = Math.min(list.size() - 1, 4);
-		int index = random.nextInt(list.size());
-		for (int tries = 0; tries < 8 && last.contains(index); tries++) {
+		String text = null;
+		int index = 0;
+		// не повторяем недавнее и не говорим строку, в которой остались неподставленные {переменные}
+		for (int tries = 0; tries < 12; tries++) {
 			index = random.nextInt(list.size());
+			if (last.contains(index) && tries < 8) {
+				continue;
+			}
+			String t = list.get(index);
+			for (Map.Entry<String, String> e : vars.entrySet()) {
+				t = t.replace("{" + e.getKey() + "}", e.getValue());
+			}
+			text = t;
+			if (!t.matches("(?s).*\\{[a-z_]+\\}.*")) {
+				break;
+			}
 		}
 		last.add(index);
 		while (last.size() > keep) {
 			last.remove(0);
 		}
-		String text = list.get(index);
-		for (Map.Entry<String, String> e : vars.entrySet()) {
-			text = text.replace("{" + e.getKey() + "}", e.getValue());
+		if (text != null) {
+			text = text.replaceAll("\\s*\\{[a-z_]+\\}", "");
 		}
 		return text;
 	}
@@ -138,6 +150,8 @@ public final class LineBook {
 		emo("biome_caves", 3, 6);
 		emo("biome_end_biome", 2, 6);
 		emo("story", 0, 9);
+		emo("join_recall", 3, 8);
+		emo("player_back", 1, 9);
 		emo("holiday_apr1", 1, 4);
 		emo("holiday_halloween", 1, 3);
 		emo("rps_lose, guess_win, coin_lose", 4, 13);

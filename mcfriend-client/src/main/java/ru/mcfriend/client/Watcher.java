@@ -189,6 +189,7 @@ public final class Watcher {
 			if (pr.firstSeen == 0) {
 				pr.firstSeen = wall;
 			}
+			long prevSeen = pr.lastSeen;
 			pr.lastSeen = wall;
 			pr.nearSeconds++;
 			int secs = nearSecs.merge(nick, 1, Integer::sum);
@@ -199,7 +200,7 @@ public final class Watcher {
 				if (pr.meetings == 1 || pr.rel < 0) {
 					Reflexes.shyOf(other, nearNow.size());
 				}
-				reactToMeeting(nick, pr);
+				reactToMeeting(nick, pr, prevSeen);
 				session.saveSoon();
 			} else if (secs >= 200 && longNearSaid.add(nick)) {
 				session.speak("player_long_near", 0, playerVars(nick, pr));
@@ -211,7 +212,14 @@ public final class Watcher {
 		}
 	}
 
-	private void reactToMeeting(String nick, Memory.PlayerRec pr) {
+	private void reactToMeeting(String nick, Memory.PlayerRec pr, long prevSeen) {
+		long away = prevSeen == 0 ? 0 : (System.currentTimeMillis() - prevSeen) / 86400000L;
+		if (away >= 3 && pr.meetings >= 2 && session.random().nextInt(2) == 0) {
+			Map<String, String> v = new java.util.HashMap<>(playerVars(nick, pr));
+			v.put("time_since_seen", away + " дн.");
+			session.speak("player_back", 0, v);
+			return;
+		}
 		if (pr.rel != 0 && session.random().nextInt(2) == 0) {
 			session.speak(pr.rel > 0 ? "friend_seen" : "foe_seen", 0, playerVars(nick, pr));
 			return;
@@ -316,6 +324,7 @@ public final class Watcher {
 			deadHandled = false;
 			Memory.ServerRec rec = session.record();
 			rec.deaths++;
+			rec.event("ты тут погибал");
 			try {
 				net.minecraft.util.math.BlockPos dp = me.getBlockPos();
 				rec.addWp("Смерть", mc.world.getRegistryKey().getValue().toString(), dp.getX(), dp.getY(), dp.getZ(), true);
