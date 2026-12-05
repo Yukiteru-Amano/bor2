@@ -1,0 +1,63 @@
+name: port-build
+on:
+  workflow_dispatch:
+    inputs:
+      mc_version:
+        description: 'Версия Minecraft (пусто = новейшая стабильная)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  port:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Версии
+        id: v
+        working-directory: port2
+        env:
+          MC: ${{ inputs.mc_version }}
+        run: python3 resolve.py
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.v.outputs.gradle }}
+      - name: Скачать исходники (результат port-remap)
+        working-directory: port2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh run list -w port-remap.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          echo "run id: $ID"
+          gh run download "$ID" -n borya-mojang-sources -D in
+          ls in
+      - name: Разложить
+        working-directory: port2
+        run: python3 prepare.py
+      - name: Компиляция
+        working-directory: port2
+        run: |
+          set +e
+          gradle compileJava --no-daemon --continue > build.log 2>&1
+          echo $? > code.txt
+          grep -E "\.java:[0-9]+: error|error:|FAILURE|What went wrong|Could not|No matching" build.log | head -3 || true
+          echo "ошибок javac: $(grep -c '\.java:[0-9]*: error' build.log)"
+          mkdir -p ../out
+          cp build.log gradle.properties ../out/
+          grep -E "\.java:[0-9]+: error" build.log | sed 's#.*/src/main/java/##' > ../out/errors.txt || true
+          sort ../out/errors.txt | sed -E 's/^[^ ]+ error: //' | sort | uniq -c | sort -rn | head -80 > ../out/top.txt || true
+          cat ../out/top.txt
+          tail -30 build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: port-errors
+          path: out
+      - name: Итог
+        working-directory: port2
+        run: test "$(cat code.txt)" = "0"
