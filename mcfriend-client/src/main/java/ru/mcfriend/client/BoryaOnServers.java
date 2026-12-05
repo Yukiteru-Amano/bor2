@@ -101,6 +101,10 @@ public final class BoryaOnServers implements ClientModInitializer {
 					client.player.sendMessage(Text.literal(hidden ? "[Боря] спрятался" : "[Боря] вернулся"), true);
 				}
 			}
+			try {
+				PushProbe.tick(client, session == null ? null : session.companion());
+			} catch (RuntimeException ignored) {
+			}
 			if (session != null) {
 				try {
 					session.tick(client);
