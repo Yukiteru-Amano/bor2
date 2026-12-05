@@ -116,6 +116,11 @@ CLASS_RENAMES = {
     'GuiGraphics': 'GuiGraphicsExtractor',
     'MobSpawnType': 'EntitySpawnReason',
     'DimensionTransition': 'TeleportTransition',
+    'ServerWorldEvents': 'ServerLevelEvents',
+    'ServerEntityWorldChangeEvents': 'ServerEntityLevelChangeEvents',
+    'RelativeMovement': 'Relative',
+    'ThrownPotion': 'AbstractThrownPotion',
+    'EnderMan': 'Enderman',
 }
 ROOTS = ('net.minecraft.', 'com.mojang.blaze3d.', 'com.mojang.math.', 'net.fabricmc.fabric.api.')
 

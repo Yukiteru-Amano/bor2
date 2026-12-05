@@ -91,6 +91,10 @@ for cfg in ('mcfriend.mixins.json', 'mcfriend.client.mixins.json'):
 import subprocess
 subprocess.check_call([sys.executable, 'fixes.py'])
 
+# ручные правки текстом (patches.py)
+import patches
+patches.run()
+
 # ручные правки: overlay/<путь относительно src/main/java или resources>
 ov = 'overlay'
 for root, _, files in os.walk(ov):
