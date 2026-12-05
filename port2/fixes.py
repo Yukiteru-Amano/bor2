@@ -336,10 +336,72 @@ def global_rewrites2():
                 write(p, t); n += 1
     print('global rewrites 2 in files:', n)
 
+# ---------- предметы и результат использования (круг 6) ----------
+GEAR_IMPORT = 'import net.donila.friend.compat.Gear;'
+REMOVED_IMPORTS = ('TieredItem', 'ArmorItem', 'PickaxeItem', 'SwordItem', 'AxeItem', 'DiggerItem', 'BedItem', 'Tiers')
+
+def item_rewrites():
+    n = 0
+    E = r'(?<![\w.)])((?:\w+(?:\([^()]*\))?\.)*\w+(?:\([^()]*\))?)'
+    for root, _, files in os.walk(JV):
+        for f in files:
+            if not f.endswith('.java'):
+                continue
+            p = os.path.join(root, f)
+            s = read(p)
+            t = s
+            # убираем импорты исчезнувших классов (строка остаётся: число строк прежнее)
+            for c in REMOVED_IMPORTS:
+                t = re.sub(r'^import net\.minecraft\.world\.item\.%s;' % c, GEAR_IMPORT, t, flags=re.M)
+            t = re.sub(r'^import net\.minecraft\.world\.InteractionResultHolder;', 'import net.minecraft.world.InteractionResult;', t, flags=re.M)
+            t = re.sub(E + r'\.getItem\(\) instanceof SwordItem && \1\.getItem\(\) instanceof TieredItem (\w+)',
+                       r'Gear.isSword(\1) && Gear.tiered(\1) instanceof Gear.Tiered \2', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof AxeItem && \1\.getItem\(\) instanceof TieredItem (\w+)',
+                       r'Gear.isAxe(\1) && Gear.tiered(\1) instanceof Gear.Tiered \2', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof TieredItem (\w+)', r'Gear.tiered(\1) instanceof Gear.Tiered \2', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof ArmorItem (\w+)', r'Gear.armored(\1) instanceof Gear.Armored \2', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof TieredItem\b', r'Gear.tiered(\1) != null', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof ArmorItem\b', r'Gear.armored(\1) != null', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof PickaxeItem\b', r'Gear.isPickaxe(\1)', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof SwordItem\b', r'Gear.isSword(\1)', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof AxeItem\b', r'Gear.isAxe(\1)', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof DiggerItem\b', r'Gear.isDigger(\1)', t)
+            t = re.sub(E + r'\.getItem\(\) instanceof BedItem\b', r'Gear.isBed(\1)', t)
+            t = re.sub(r'\b(\w+) instanceof PickaxeItem\b', r'Gear.isPickaxeItem(\1)', t)
+            t = re.sub(r'\(\(BedItem\)((?:\w+(?:\([^()]*\))?\.)*\w+(?:\([^()]*\))?)\.getItem\(\)\)\.getBlock\(\)', r'Gear.bedBlock(\1)', t)
+            t = t.replace('Holder<ArmorMaterial>', 'Gear.Mat')
+            t = re.sub(r'\bArmorMaterials\.(LEATHER|CHAIN|IRON|GOLD|DIAMOND|TURTLE|NETHERITE)\b', r'Gear.Mat.\1', t)
+            t = re.sub(r'\bTiers\.(WOOD|STONE|IRON|GOLD|DIAMOND|NETHERITE)\b', r'Gear.Tier.\1', t)
+            # результат использования предмета
+            t = t.replace('public InteractionResultHolder<ItemStack> use(', 'public InteractionResult use(')
+            t = re.sub(r'InteractionResultHolder\.(success|sidedSuccess)\(', 'InteractionResult.SUCCESS_WRAP(', t)
+            t = re.sub(r'InteractionResultHolder\.fail\(', 'InteractionResult.FAIL_WRAP(', t)
+            t = re.sub(r'InteractionResultHolder\.consume\(', 'InteractionResult.CONSUME_WRAP(', t)
+            t = re.sub(r'InteractionResultHolder\.pass\(', 'InteractionResult.PASS_WRAP(', t)
+            for tok, new in (('SUCCESS_WRAP', 'SUCCESS'), ('FAIL_WRAP', 'FAIL'), ('CONSUME_WRAP', 'CONSUME'), ('PASS_WRAP', 'PASS')):
+                pat = re.compile(r'InteractionResult\.' + tok + r'\(')
+                pos, res = 0, ''
+                while True:
+                    m = pat.search(t, pos)
+                    if not m:
+                        res += t[pos:]
+                        break
+                    cl = find_close(t, m.end() - 1)
+                    inner = t[m.end():cl]
+                    res += t[pos:m.start()] + 'InteractionResult.' + new + ('\n' * inner.count('\n'))
+                    pos = cl + 1
+                t = res
+            if 'Gear.' in t and GEAR_IMPORT not in t:
+                t = re.sub(r'^(import [^\n]*;)', r'\1 ' + GEAR_IMPORT, t, count=1, flags=re.M)
+            if t != s:
+                write(p, t); n += 1
+    print('item rewrites in files:', n)
+
 if __name__ == '__main__':
     apply_optional()
     rename_classes()
     global_rewrites()
     apply_line_fixes()
     global_rewrites2()
+    item_rewrites()
     repair_imports()
