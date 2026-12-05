@@ -271,8 +271,75 @@ def global_rewrites():
                 write(p, t); n += 1
     print('global rewrites in files:', n)
 
+# ---------- круг 5 ----------
+def apply_line_fixes():
+    n = 0
+    for key in ('chunkpos', 'chunkctor', 'random', 'selected', 'invitems'):
+        for rel, lines in data.get(key, {}).items():
+            p = os.path.join(JV, rel)
+            if not os.path.exists(p):
+                continue
+            src = read(p).split('\n')
+            for ln in lines:
+                if not (1 <= ln <= len(src)):
+                    continue
+                l = src[ln - 1]
+                o = l
+                if key == 'chunkpos':
+                    l = re.sub(r'\.(x|z)\b(?!\s*\()', r'.\1()', l)
+                elif key == 'chunkctor':
+                    def cc(m):
+                        a = m.group(1)
+                        return 'ChunkPos.unpack(%s)' % a if a.endswith('getValue()') else 'ChunkPos.containing(%s)' % a
+                    l = re.sub(r'new ChunkPos\(([^,()]*(?:\([^()]*\))?[^,()]*)\)', cc, l)
+                elif key == 'random':
+                    l = re.sub(r'\.random\b(?!\s*\()', '.getRandom()', l)
+                elif key == 'selected':
+                    l = re.sub(r'([\w.()]+)\.selected\s*=\s*([^;=]+);', r'\1.setSelectedSlot(\2);', l)
+                    l = re.sub(r'\.selected\b(?!\s*=[^=])', '.getSelectedSlot()', l)
+                elif key == 'invitems':
+                    l = l.replace('.getInventory().items', '.getInventory().getNonEquipmentItems()')
+                if l != o:
+                    src[ln - 1] = l; n += 1
+            write(p, '\n'.join(src))
+    print('line fixes:', n)
+
+def global_rewrites2():
+    n = 0
+    for root, _, files in os.walk(JV):
+        for f in files:
+            if not f.endswith('.java'):
+                continue
+            p = os.path.join(root, f)
+            s = read(p)
+            t = s
+            t = t.replace('PayloadTypeRegistry.playS2C()', 'PayloadTypeRegistry.clientboundPlay()')
+            t = t.replace('PayloadTypeRegistry.playC2S()', 'PayloadTypeRegistry.serverboundPlay()')
+            t = re.sub(r'\.getTags\(\)', '.entityTags()', t)
+            t = re.sub(r'\.location\(\)', '.identifier()', t)
+            t = re.sub(r'\b(\w[\w.]*(?:\([^()]*\))?)\.isNight\(\)', r'!\1.isBrightOutside()', t)
+            t = t.replace('ChunkPos.asLong(', 'ChunkPos.pack(')
+            t = t.replace('.getChunkPos().toLong()', '.getChunkPos().pack()')
+            t = t.replace('.getMinSection()', '.getMinSectionY()').replace('.getMaxSection()', '.getMaxSectionY()')
+            t = t.replace('.registryOrThrow(', '.lookupOrThrow(')
+            t = re.sub(r'\.hasPermission\(\d\)', '.getServer() != null', t)
+            t = re.sub(r'\bBlockTags\.((?:COAL|REDSTONE|LAPIS|EMERALD|DIAMOND)_ORES)\b',
+                       r'net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags.\1', t)
+            t = re.sub(r'\.blocksMotion\(\)', '.isSolid()', t)
+            t = re.sub(r'([\w.()]+)\.getLevelData\(\)\.isRaining\(\)', r'\1.isRaining()', t)
+            t = t.replace('this.spawnAtLocation(', 'this.spawnAtLocation((net.minecraft.server.level.ServerLevel) this.level(), ')
+            t = rewrite_calls(t, 'getPrecipitationAt', lambda a: '.getPrecipitationAt(%s, 63)' % a[0] if len(a) == 1 else None)
+            t = rewrite_calls(t, 'hasUUID', lambda a: '.contains(%s)' % a[0] if len(a) == 1 else None)
+            t = rewrite_calls(t, 'getUUID', lambda a: '.read(%s, net.minecraft.core.UUIDUtil.CODEC).orElse(null)' % a[0] if len(a) == 1 else None)
+            t = rewrite_calls(t, 'putUUID', lambda a: '.store(%s, net.minecraft.core.UUIDUtil.CODEC, %s)' % (a[0], a[1]) if len(a) == 2 else None)
+            if t != s:
+                write(p, t); n += 1
+    print('global rewrites 2 in files:', n)
+
 if __name__ == '__main__':
     apply_optional()
     rename_classes()
     global_rewrites()
+    apply_line_fixes()
+    global_rewrites2()
     repair_imports()
