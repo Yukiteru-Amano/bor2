@@ -25,3 +25,12 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
+
+// Список jar'ов compile-classpath: нужен, чтобы выгрузить API новой версии для переноса.
+tasks.register('dumpClasspath') {
+	doLast {
+		def out = layout.buildDirectory.file('api/classpath.txt').get().asFile
+		out.parentFile.mkdirs()
+		out.text = configurations.compileClasspath.files.join('\n')
+	}
+}

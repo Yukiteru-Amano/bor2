@@ -62,6 +62,10 @@ for root, _, files in os.walk(jv):
             changed += 1
 print('rules:', len(rules), 'files changed:', changed)
 
+# точечные правки (fixes.py)
+import subprocess
+subprocess.check_call([sys.executable, 'fixes.py'])
+
 # ручные правки: overlay/<путь относительно src/main/java или resources>
 ov = 'overlay'
 for root, _, files in os.walk(ov):

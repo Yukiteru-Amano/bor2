@@ -1,2 +1,5 @@
 # Правила переноса 1.21.1 -> новейшая версия. Формат:  регулярка ==> замена
 # Заполняется по ошибкам компиляции (port2-errors).
+\bResourceLocation\b ==> Identifier
+\.isClientSide\b(?!\s*\() ==> .isClientSide()
+\.getAllKeys\(\) ==> .keySet()
