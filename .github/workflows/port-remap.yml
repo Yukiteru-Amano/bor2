@@ -19,7 +19,9 @@ jobs:
       - name: Собрать результат
         run: |
           mkdir -p result/src result/resources
-          for j in port/build/decompiled/*.jar; do unzip -q -o "$j" -d result/src; done
+          echo "--- build/decompiled:"; find port/build/decompiled | head -20
+          for j in $(find port/build/decompiled -name '*.jar' -o -name '*.zip'); do unzip -q -o "$j" -d result/src; done
+          if [ -z "$(find result/src -name '*.java' | head -1)" ]; then cp -r port/build/decompiled/. result/src/; fi
           unzip -q -o port/build/remapped.jar -x '*.class' -d result/resources
           cp port/build/remapped.jar result/mcfriend-mojang-names.jar
           echo "Java-файлов: $(find result/src -name '*.java' | wc -l)"
