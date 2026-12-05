@@ -1,0 +1,52 @@
+// Шаг 1 переноса: берём оригинального Борю (1.21.1, имена Fabric/intermediary), Loom переименовывает его
+// в официальные имена Mojang, а Vineflower декомпилирует результат в читаемые исходники.
+// Ничего не собирается в мод: нужен только результат задачи decompileOriginal.
+plugins {
+	id 'fabric-loom' version '1.17-SNAPSHOT'
+}
+
+repositories {
+	mavenCentral()
+}
+
+configurations {
+	vineflower
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:1.21.1"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:0.16.10"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:0.116.15+1.21.1"
+	// оригинальный мод лежит рядом с аддоном
+	modImplementation files('../mcfriend-client/libs/mcfriend-1.0.0.jar')
+	vineflower 'org.vineflower:vineflower:1.11.1'
+}
+
+tasks.register('decompileOriginal', JavaExec) {
+	group = 'port'
+	description = 'Декомпилирует оригинального Борю с именами Mojang в build/decompiled'
+	classpath = configurations.vineflower
+	mainClass = 'org.jetbrains.java.decompiler.main.decompiler.ConsoleDecompiler'
+	def outDir = layout.buildDirectory.dir('decompiled').get().asFile
+	doFirst {
+		outDir.mkdirs()
+		def cp = configurations.compileClasspath.files
+		def mod = cp.find { it.name.startsWith('mcfriend') }
+		if (mod == null) {
+			throw new GradleException('Не нашёл переименованный mcfriend в classpath: ' + cp*.name)
+		}
+		// копия переименованного jar (с ресурсами) рядом, чтобы забрать её артефактом
+		java.nio.file.Files.copy(mod.toPath(), new File(outDir.parentFile, 'remapped.jar').toPath(),
+				java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+		def a = ['-dgs=1', '-asc=1', '-rsy=1', '-lit=1', '-udv=1', '-mpm=120']
+		cp.each {
+			if (it != mod && it.name.endsWith('.jar')) {
+				a << ('-e=' + it.absolutePath)
+			}
+		}
+		a << mod.absolutePath
+		a << outDir.absolutePath
+		args = a
+	}
+}
