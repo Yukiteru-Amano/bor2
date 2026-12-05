@@ -13,7 +13,8 @@
 		"MovesGuard",
 		"WorldGuard",
 		"WalkerWorkGuard",
-		"BreakInfoGuard"
+		"BreakInfoGuard",
+		"NoPushGuard"
 	],
 	"injectors": {
 		"defaultRequire": 1

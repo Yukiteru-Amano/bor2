@@ -309,12 +309,14 @@ public final class Companion {
 
 			if (dist > followFar()) {
 				calm = 0;
-				boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 36.0;
-				if ((!walking && age - lastOrder > 10 + backoffTicks()) || (stale && age - lastOrder > 30 + backoffTicks())) {
+				// цель обновляем заранее (когда ты ушёл на 3+ блока), пока он ещё идёт: тогда нет стоп-старт каждые пару секунд
+				boolean stale = lastGoal == null || lastGoal.getSquaredDistance(foot) > 9.0;
+				if ((!walking && age - lastOrder > 10 + backoffTicks()) || (stale && age - lastOrder > 15 + backoffTicks())) {
 					order(b, mc, foot);
 				}
-			} else if (dist < followNear() && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0) {
-				// подошли достаточно близко: хватит идти
+			} else if (dist < followNear() && walking && lastGoal != null && lastGoal.getSquaredDistance(foot) <= 36.0
+					&& p.getVelocity().horizontalLengthSquared() < 0.0004) {
+				// подошли достаточно близко и ты стоишь: хватит идти (пока ты идёшь, он не тормозит и не стартует заново)
 				resetEngine(b);
 				lastGoal = null;
 			} else if (!walking) {
