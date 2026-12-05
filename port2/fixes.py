@@ -112,5 +112,167 @@ def apply_optional():
         write(p, '\n'.join(src))
     print('optional fixes:', n)
 
+CLASS_RENAMES = {
+    'GuiGraphics': 'GuiGraphicsExtractor',
+    'MobSpawnType': 'EntitySpawnReason',
+    'DimensionTransition': 'TeleportTransition',
+}
+ROOTS = ('net.minecraft.', 'com.mojang.blaze3d.', 'com.mojang.math.', 'net.fabricmc.fabric.api.')
+
+def load_index():
+    idx = {}   # простое имя -> [fqn]
+    full = set()
+    for l in open('apiindex.txt', encoding='utf-8'):
+        l = l.strip()
+        if not l:
+            continue
+        fq = l.replace('$', '.')
+        full.add(fq)
+        simple = fq.rsplit('.', 1)[-1]
+        idx.setdefault(simple, []).append(fq)
+    return idx, full
+
+def common(a, b):
+    n = 0
+    for x, y in zip(a.split('.'), b.split('.')):
+        if x != y:
+            break
+        n += 1
+    return n
+
+def repair_imports():
+    idx, full = load_index()
+    unresolved = {}
+    fixed = 0
+    imp = re.compile(r'^import (static )?([a-zA-Z0-9_.]+)(\.\*)?;$')
+    for root, _, files in os.walk(JV):
+        for f in files:
+            if not f.endswith('.java'):
+                continue
+            p = os.path.join(root, f)
+            lines = read(p).split('\n')
+            changed = False
+            for i, l in enumerate(lines):
+                m = imp.match(l.strip())
+                if not m or m.group(3) or not m.group(2).startswith(ROOTS):
+                    continue
+                st, fq = m.group(1) or '', m.group(2)
+                # для static: класс - всё до последней точки
+                cls = fq.rsplit('.', 1)[0] if st else fq
+                tail = ('.' + fq.rsplit('.', 1)[1]) if st else ''
+                for old, new in CLASS_RENAMES.items():
+                    if cls.endswith('.' + old):
+                        cls = cls[:-len(old)] + new
+                if cls in full:
+                    nl = 'import %s%s%s;' % (st, cls, tail)
+                    if nl != l.strip():
+                        lines[i] = nl; changed = True
+                    continue
+                simple = cls.rsplit('.', 1)[-1]
+                cands = idx.get(simple, [])
+                if len(cands) > 1:
+                    best = max(common(c, cls) for c in cands)
+                    cands = [c for c in cands if common(c, cls) == best]
+                if len(cands) == 1:
+                    lines[i] = 'import %s%s%s;' % (st, cands[0], tail)
+                    changed = True; fixed += 1
+                else:
+                    unresolved.setdefault(cls, []).append(os.path.relpath(p, JV))
+            if changed:
+                write(p, '\n'.join(lines))
+    print('imports repaired:', fixed, 'unresolved:', len(unresolved))
+    os.makedirs('../out', exist_ok=True)
+    with open('../out/unresolved_imports.txt', 'w', encoding='utf-8') as o:
+        for k, v in sorted(unresolved.items(), key=lambda kv: -len(kv[1])):
+            o.write('%3d %s  <- %s\n' % (len(v), k, ', '.join(v[:3])))
+
+def rename_classes():
+    n = 0
+    for root, _, files in os.walk(JV):
+        for f in files:
+            if f.endswith('.java'):
+                p = os.path.join(root, f)
+                s = read(p)
+                t = s
+                for old, new in CLASS_RENAMES.items():
+                    t = re.sub(r'\b%s\b' % old, new, t)
+                if t != s:
+                    write(p, t); n += 1
+    print('class renames in files:', n)
+
+
+# ---------- вызовы с разбором аргументов (число строк сохраняется) ----------
+def rewrite_calls(text, name, fn):
+    """Заменяет вызовы `.name(args)` результатом fn(args:list[str]) (или None, чтобы не трогать)."""
+    pat = re.compile(r'\.' + re.escape(name) + r'\(')
+    pos, res = 0, ''
+    while True:
+        m = pat.search(text, pos)
+        if not m:
+            return res + text[pos:]
+        op = m.end() - 1
+        cl = find_close(text, op)
+        if cl < 0:
+            return res + text[pos:]
+        inner = text[op + 1:cl]
+        args = [rewrite_calls(a, name, fn) for a in split_args(inner)]
+        new = fn(args)
+        if new is None:
+            res += text[pos:cl + 1]
+        else:
+            lost = text[m.start():cl + 1].count('\n') - new.count('\n')
+            res += text[pos:m.start()] + new + ('\n' * lost if lost > 0 else '')
+        pos = cl + 1
+
+COLORS = {'WHITE': 'white', 'ORANGE': 'orange', 'MAGENTA': 'magenta', 'LIGHT_BLUE': 'lightBlue', 'YELLOW': 'yellow',
+          'LIME': 'lime', 'PINK': 'pink', 'GRAY': 'gray', 'LIGHT_GRAY': 'lightGray', 'CYAN': 'cyan',
+          'PURPLE': 'purple', 'BLUE': 'blue', 'BROWN': 'brown', 'GREEN': 'green', 'RED': 'red', 'BLACK': 'black'}
+
+def entity_type_consts():
+    consts, inside = set(), False
+    for l in open('apiindex_entitytypes.txt', encoding='utf-8'):
+        consts.add(l.strip())
+    return consts
+
+def global_rewrites():
+    et = entity_type_consts()
+    n = 0
+    for root, _, files in os.walk(JV):
+        for f in files:
+            if not f.endswith('.java'):
+                continue
+            p = os.path.join(root, f)
+            s = read(p)
+            t = s
+            t = rewrite_calls(t, 'displayClientMessage', lambda a: (
+                '.sendOverlayMessage(%s)' % a[0] if len(a) == 2 and a[1] == 'true' else
+                '.sendSystemMessage(%s)' % a[0] if len(a) == 2 and a[1] == 'false' else None))
+            t = rewrite_calls(t, 'moveTo', lambda a: '.snapTo(%s)' % ', '.join(a) if len(a) == 5 else None)
+            t = rewrite_calls(t, 'swing', lambda a: (
+                '.swing(%s, net.minecraft.world.item.component.SwingAnimation.DEFAULT)' % a[0] if len(a) == 1 else None))
+            t = re.sub(r'\.getMinBuildHeight\(\)', '.getMinY()', t)
+            t = re.sub(r'\.getMaxBuildHeight\(\)', '.getMaxY()', t)
+            t = re.sub(r'\.getDayTime\(\)', '.getOverworldClockTime()', t)
+            t = re.sub(r'\.isDay\(\)', '.isBrightOutside()', t)
+            t = re.sub(r'\.serverLevel\(\)', '.level()', t)
+            t = re.sub(r'\b(Blocks|Items)\.(%s)_(BED|WOOL|CARPET)\b' % '|'.join(sorted(COLORS, key=len, reverse=True)),
+                       lambda m: '%s.%s.%s()' % (m.group(1), m.group(3), COLORS[m.group(2)]), t)
+            used = set()
+            def et_sub(m):
+                if m.group(1) in et:
+                    used.add(1)
+                    return 'EntityTypes.' + m.group(1)
+                return m.group(0)
+            t = re.sub(r'\bEntityType\.([A-Z][A-Z0-9_]*)\b(?!\s*\()', et_sub, t)
+            if used and 'import net.minecraft.world.entity.EntityTypes;' not in t:
+                # импорт в той же строке, что и первый import: число строк не меняется
+                t = re.sub(r'^(import [^\n]*;)', r'\1 import net.minecraft.world.entity.EntityTypes;', t, count=1, flags=re.M)
+            if t != s:
+                write(p, t); n += 1
+    print('global rewrites in files:', n)
+
 if __name__ == '__main__':
     apply_optional()
+    rename_classes()
+    global_rewrites()
+    repair_imports()
