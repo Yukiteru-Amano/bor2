@@ -62,6 +62,31 @@ for root, _, files in os.walk(jv):
             changed += 1
 print('rules:', len(rules), 'files changed:', changed)
 
+# этап A: временно убираем тяжёлый клиентский интерфейс (вернём на этапе B)
+base = os.path.join(jv, 'net/donila/friend')
+if os.path.exists('drop.txt'):
+    for line in open('drop.txt', encoding='utf-8'):
+        line = line.strip()
+        if not line:
+            continue
+        target = os.path.join(base, line)
+        if os.path.isdir(target):
+            shutil.rmtree(target)
+        elif os.path.exists(target):
+            os.remove(target)
+        else:
+            print('drop: нет', line)
+# из mixin-конфигов убираем классы, которых больше нет
+for cfg in ('mcfriend.mixins.json', 'mcfriend.client.mixins.json'):
+    cp = os.path.join(rs, cfg)
+    if os.path.exists(cp):
+        cj = json.load(open(cp, encoding='utf-8'))
+        pkg = cj['package'].replace('.', '/')
+        for key in ('mixins', 'client', 'server'):
+            if key in cj:
+                cj[key] = [m for m in cj[key] if os.path.exists(os.path.join(jv, pkg, m.replace('.', '/') + '.java'))]
+        json.dump(cj, open(cp, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+
 # точечные правки (fixes.py)
 import subprocess
 subprocess.check_call([sys.executable, 'fixes.py'])
