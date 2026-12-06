@@ -16,6 +16,7 @@ import net.minecraft.resources.Identifier;
 public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, AvatarRenderState, PlayerModel> {
    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/player/slim/alex.png");
    private final Identifier skin;
+   private static final java.util.Set<String> LOGGED = new java.util.HashSet<>();
 
    public WalkerRenderer(Context context) {
       this(context, TEXTURE);
@@ -24,6 +25,7 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, AvatarRend
    protected WalkerRenderer(Context context, Identifier skin) {
       super(context, new PlayerModel(context.bakeLayer(ModelLayers.PLAYER_SLIM), true), 0.5F);
       this.skin = skin;
+      org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[17] создан {} со скином {}", this.getClass().getSimpleName(), skin);
    }
 
    @Override
@@ -33,11 +35,18 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, AvatarRend
 
    @Override
    public Identifier getTextureLocation(AvatarRenderState state) {
+      if (LOGGED.add("tex:" + this.getClass().getName())) {
+         org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[17] getTextureLocation {} -> {}", this.getClass().getSimpleName(), this.skin);
+      }
       return this.skin;
    }
 
    @Override
    protected RenderType getRenderType(AvatarRenderState state, boolean visible, boolean translucent, boolean outline) {
+      if (LOGGED.add(this.getClass().getName())) {
+         org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР {}: текстура {}, класс текстуры {}", this.getClass().getSimpleName(), this.skin,
+            net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(this.skin).getClass().getName());
+      }
       if (translucent) {
          return RenderTypes.entityTranslucentCull(this.skin);
       } else if (visible) {
