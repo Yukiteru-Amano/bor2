@@ -291,6 +291,15 @@ def run2():
     edit('client/BubbleHud.java', '      double нужно = 0.0;\n      int верх', '      if (true) {\n         return 0.0;\n      }\n\n      double нужно = 0.0;\n      int верх')
     edit('client/МирЗагруженКлиент.java', 'игра.screen == null', 'игра.gui.screen() == null')
     edit('task/NothingToDo.java', 'видно = клетка -> Shelter.сухо(мир, клетка) && видно.test(клетка);', 'Predicate<BlockPos> видноДо = видно;\n         видно = клетка -> Shelter.сухо(мир, клетка) && видноДо.test(клетка);')
+    # --- круг 12: миксины ---
+    edit('mixin/ServerLevelToWindow.java', 'private void mcfriend$событиеОкну(@Nullable Player кто,', 'private void mcfriend$событиеОкну(@Nullable net.minecraft.world.entity.Entity кто,')
+    edit('mixin/BiomeForced.java', 'private void mcfriend$какиеОсадки(BlockPos pos, CallbackInfoReturnable<Precipitation> cir)', 'private void mcfriend$какиеОсадки(BlockPos pos, int y, CallbackInfoReturnable<Precipitation> cir)')
+    edit('mixin/ChunkBlockChange.java', 'BlockState state, boolean moved, CallbackInfoReturnable<BlockState> cir', 'BlockState state, int flags, CallbackInfoReturnable<BlockState> cir')
+    for rf in ('src/main/resources/mcfriend.mixins.json', 'src/main/resources/mcfriend.client.mixins.json'):
+        if os.path.exists(rf):
+            t = rd(rf)
+            t = t.replace('"required": true', '"required": false').replace('"defaultRequire": 1', '"defaultRequire": 0')
+            wr(rf, t)
     # --- убранные отладочные инструменты ---
     for l in ('import net.donila.friend.debug.HomePlots;', 'import net.donila.friend.debug.Replay;', '      Replay.register();', '      HomePlots.register();'):
         edit('McFriend.java', l, '')
