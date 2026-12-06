@@ -300,6 +300,10 @@ def run2():
             t = rd(rf)
             t = t.replace('"required": true', '"required": false').replace('"defaultRequire": 1', '"defaultRequire": 0')
             wr(rf, t)
+    # --- круг 12: id предметов ---
+    for f in ('face/Peepers.java', 'item/ModItems.java'):
+        gsub(f, r'McFriend\.id\("(\w+)"\), new ([\w.]+)\(new Properties\(\)',
+             r'McFriend.id("\1"), new \2(new Properties().setId(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ITEM, McFriend.id("\1")))')
     # --- убранные отладочные инструменты ---
     for l in ('import net.donila.friend.debug.HomePlots;', 'import net.donila.friend.debug.Replay;', '      Replay.register();', '      HomePlots.register();'):
         edit('McFriend.java', l, '')
