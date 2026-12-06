@@ -127,6 +127,160 @@ def saved_data(rel):
     s = re.sub(r'extends SavedData \{', 'extends SavedData implements net.donila.friend.compat.Saved.Nbt {', s, count=1)
     wr(p, s)
 
+def gsub(rel, pat, repl, flags=re.S, must=True):
+    redit(rel, pat, repl, flags=flags, must=must)
+
+def run2():
+    from fixes import rewrite_calls
+    # --- вход/выход ядра ---
+    edit('entity/Steering.java', 'import net.minecraft.world.entity.ai.control.MoveControl.Operation;', '')
+    o = 'entity/OwnLoading.java'
+    gsub(o, r'public static final TicketType<ChunkPos> БИЛЕТ = [^;]+;',
+         'public static final TicketType БИЛЕТ = new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);')
+    gsub(o, r'public static final TicketType<ChunkPos> БУДИЛЬНИК = [^;]+;',
+         'public static final TicketType БУДИЛЬНИК = new TicketType(1200L, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);')
+    gsub(o, r'(add|remove)RegionTicket\(([^,]+), ([^,]+), ([^,]+), [^;]+\);', lambda m: '%sTicketWithRadius(%s, %s, %s);' % (m.group(1), m.group(2), m.group(3), m.group(4)))
+    # --- регистрации ---
+    for f, nm in (('entity/ModEntities.java', None), ('face/Peepers.java', None)):
+        gsub(f, r'\.build\("(\w+)"\)', r'.build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, McFriend.id("\1")))', must=False)
+    for f in ('face/Peepers.java', 'item/ModItems.java'):
+        edit(f, 'import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;', 'import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;')
+        edit(f, 'ItemGroupEvents.modifyEntriesEvent(TOOLS)', 'CreativeModeTabEvents.modifyOutputEvent(TOOLS)')
+    edit('McFriend.java', 'ServerTickEvents.END_WORLD_TICK', 'ServerTickEvents.END_LEVEL_TICK')
+    edit('task/ДругойМир.java', 'AFTER_PLAYER_CHANGE_WORLD', 'AFTER_PLAYER_CHANGE_LEVEL')
+    edit('task/ДругойМир.java', 'ты.server.getAllLevels()', 'ты.level().getServer().getAllLevels()')
+    edit('task/ДругойМир.java', 'мир.getForcedChunks()', 'мир.getForceLoadedChunks()')
+    # --- Peeper ---
+    gsub('face/Peeper.java', r'public boolean hurt\(DamageSource (\w+), float (\w+)\) \{\s*boolean (\w+) = super\.hurt\(\1, \2\);\s*if \(\3 && !this\.level\(\)\.isClientSide\(\)\) \{',
+         r'public boolean hurtServer(ServerLevel hurtLevel, DamageSource \1, float \2) {\n      boolean \3 = super.hurtServer(hurtLevel, \1, \2);\n      if (\3) {')
+    add_import('face/Peeper.java', 'net.minecraft.server.level.ServerLevel')
+    # --- Борья ---
+    b = 'entity/BoryaEntity.java'
+    edit(b, 'protected void customServerAiStep() {\n      super.customServerAiStep();', 'protected void customServerAiStep(ServerLevel stepLevel) {\n      super.customServerAiStep(stepLevel);')
+    edit(b, 'this.changeDimension(', 'this.teleport(')
+    edit(b, 'this.кирка.сломалась(this, что);', 'this.кирка.сломалась(this, что.getItem());')
+    # --- Friend ---
+    fr = 'entity/FriendEntity.java'
+    edit(fr, 'protected void customServerAiStep() {\n      super.customServerAiStep();', 'protected void customServerAiStep(ServerLevel stepLevel) {\n      super.customServerAiStep(stepLevel);')
+    edit(fr, 'InteractionResult.sidedSuccess(this.level().isClientSide())', 'InteractionResult.SUCCESS')
+    gsub(fr, r'\n      if \(this\.swinging\) \{.*?this\.attackAnim = this\.swingTime / 6\.0F;', '')
+    edit(fr, 'public boolean wantsToPickUp(ItemStack stack) {', 'public boolean wantsToPickUp(ServerLevel pickLevel, ItemStack stack) {')
+    edit(fr, 'protected void pickUpItem(ItemEntity item) {', 'protected void pickUpItem(ServerLevel pickLevel, ItemEntity item) {')
+    edit(fr, 'this.bag.createTag(this.registryAccess())', 'net.donila.friend.compat.ItemNbt.saveContainer(this.registryAccess(), this.bag)')
+    edit(fr, 'this.bag.fromTag(tag.getListOrEmpty("Bag"), this.registryAccess());', 'net.donila.friend.compat.ItemNbt.loadContainer(this.registryAccess(), this.bag, tag.getListOrEmpty("Bag"));')
+    add_import(fr, 'net.minecraft.server.level.ServerLevel')
+    # --- Borya bag slot icon ---
+    gsub('entity/BoryaBag.java', r'public Pair<Identifier, Identifier> getNoItemIcon\(\) \{\s*return this\.контур == null \? null : Pair\.of\(InventoryMenu\.BLOCK_ATLAS, this\.контур\);',
+         'public Identifier getNoItemIcon() {\n         return this.контур;')
+    # --- NBT: Optional-геттеры ---
+    for f in ('task/ПодЗемлёй.java', 'task/Кирка.java', 'task/ЗапасЖелеза.java', 'task/Роща.java', 'home/HomeMemory.java',
+              'diary/Diary.java', 'wood/Chops.java', 'face/Face.java'):
+        gsub(f, r'\.getInt\(("[^"]*"|\w+)\)', r'.getIntOr(\1, 0)', must=False)
+        gsub(f, r'\.getDouble\(("[^"]*"|\w+)\)', r'.getDoubleOr(\1, 0.0)', must=False)
+        gsub(f, r'\.getString\(("[^"]*"|\w+)\)', r'.getStringOr(\1, "")', must=False)
+        gsub(f, r'\.getBoolean\(("[^"]*"|\w+)\)', r'.getBooleanOr(\1, false)', must=False)
+        gsub(f, r'\.getLong\(("[^"]*"|\w+)\)', r'.getLongOr(\1, 0L)', must=False)
+    for f in ('task/Постройки.java', 'wood/Chops.java'):
+        gsub(f, r'(\w+)\.getAsString\(\)', r'\1.asString().orElse("")', must=False)
+    # --- спавнер, здания ---
+    gsub('task/Постройки.java', r'CompoundTag т = с\.getSpawner\(\)\.save\(new CompoundTag\(\)\);\s*String id = т\.getCompound\("SpawnData"\)\.getCompound\("entity"\)\.getString\("id"\);',
+         'var сущность = с.getSpawner().getOrCreateDisplayEntity(с.getLevel(), с.getBlockPos());\n      String id = сущность == null ? "" : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(сущность.getType()).toString();')
+    gsub('task/Постройки.java', r'&& !s\.is\(Blocks\.WAXED_COPPER_BULB\)', '&& !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().matches("waxed_.*copper_bulb|waxed_chiseled_copper")')
+    gsub('task/Постройки.java', r'&& !s\.is\(Blocks\.WAXED_OXIDIZED_COPPER_BULB\)', '')
+    gsub('task/Постройки.java', r'&& !s\.is\(Blocks\.WAXED_CHISELED_COPPER\)', '')
+    # --- теги ---
+    edit('task/Sights.java', 'BlockTags.TALL_FLOWERS', 'BlockTags.FLOWERS')
+    edit('task/Цветок.java', 'ItemTags.FLOWERS', 'net.minecraft.tags.BlockItemTags.FLOWERS.item()')
+    for f in ('task/Снаряжение.java',):
+        gsub(f, r'(\w+)\.getType\(\)\.is\((EntityTypeTags\.\w+)\)', r'net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(\1.getType()).is(\2)', must=False)
+    # --- еда ---
+    edit('nodes/Rules.java', 'import net.minecraft.world.food.FoodProperties.PossibleEffect;', '')
+    edit('task/Поесть.java', 'import net.minecraft.world.food.FoodProperties.PossibleEffect;', '')
+    gsub('nodes/Rules.java', r'FoodProperties food = stack\.get\(DataComponents\.FOOD\);\s*if \(food == null\) \{\s*return false;\s*\} else \{\s*for \(PossibleEffect.*?return false;\s*\}',
+         'return net.donila.friend.compat.Eat.poisons(stack);')
+    gsub('task/Поесть.java', r'for \(PossibleEffect что : еда\.effects\(\)\) \{\s*if \(!что\.effect\(\)\.getEffect\(\)\.value\(\)\.isBeneficial\(\)\) \{\s*return true;\s*\}\s*\}\s*return false;',
+         'return net.donila.friend.compat.Eat.poisons(s);')
+    edit('food/Food.java', 'Math.max(1, Math.round(food.eatSeconds() * 20.0F))', 'net.donila.friend.compat.Eat.chewTicks(stack)')
+    edit('task/Поесть.java', 'who.eat(мир, s.copyWithCount(1), s.get(DataComponents.FOOD));', 'net.donila.friend.compat.Eat.eat(who, мир, s.copyWithCount(1));')
+    # --- топливо ---
+    for f in ('task/ЗапасЖелеза.java', 'task/Печка.java'):
+        gsub(f, r'AbstractFurnaceBlockEntity\.isFuel\(', 'net.donila.friend.compat.Fuel.isFuel(', must=False)
+        gsub(f, r'AbstractFurnaceBlockEntity\.getFuel\(\)\.getOrDefault\(([^,()]+(?:\(\))?), 0\)', r'net.donila.friend.compat.Fuel.burn(\1)', must=False)
+    # --- капли ---
+    edit('task/Разглядывает.java', 'import net.minecraft.world.level.block.state.properties.DripstoneThickness;', 'import net.minecraft.world.level.block.state.properties.SpeleothemThickness;')
+    edit('task/Разглядывает.java', 'DripstoneThickness.TIP', 'SpeleothemThickness.TIP')
+    # --- рецепты ---
+    edit('task/ДеревянныеВещи.java', 'мир.getRecipeManager()', 'мир.recipeAccess()')
+    edit('task/ДеревянныеВещи.java', 'р.value().assemble(вход, мир.registryAccess())', 'р.value().assemble(вход)')
+    # --- ближайшие ---
+    edit('task/Enemies.java', 'моб.level().getNearestPlayer(условия, моб, x, y, z)', '((net.minecraft.server.level.ServerLevel)моб.level()).getNearestPlayer(условия, моб, x, y, z)')
+    edit('task/Enemies.java', 'моб.level().getNearestEntity(бори, условия, моб, x, y, z)', '((net.minecraft.server.level.ServerLevel)моб.level()).getNearestEntity(бори, условия, моб, x, y, z)')
+    edit('mixin/MobTargetsBorya.java', 'this.mob.level().getNearestEntity(бори, this.targetConditions, this.mob, x, y, z)', '((net.minecraft.server.level.ServerLevel)this.mob.level()).getNearestEntity(бори, this.targetConditions, this.mob, x, y, z)')
+    edit('perception/Ears.java', 'ResourceKey::location', 'ResourceKey::identifier')
+    edit('home/HomeEvents.java', 'LinkedHashMap клетки = new LinkedHashMap();', 'LinkedHashMap<Long, BlockState> клетки = new LinkedHashMap<>();')
+    edit('task/ЗаСаженцами.java', 'List var5 =', 'List<net.minecraft.world.phys.AABB> var5 =')
+    # --- Threat / Fight ---
+    edit('task/Threat.java', 'нейтральный.isAngryAtAllPlayers(моб.level())', 'нейтральный.isAngryAtAllPlayers((net.minecraft.server.level.ServerLevel)моб.level())')
+    edit('task/Threat.java', 'UUID на = нейтральный.getPersistentAngerTarget();', 'var рефНа = нейтральный.getPersistentAngerTarget();\n            UUID на = рефНа == null ? null : рефНа.getUUID();')
+    edit('task/Fight.java', 'мир.getChunkSource().broadcast(who,', 'мир.getChunkSource().sendToTrackingPlayers(who,')
+    edit('task/Fight.java', 'злится.setPersistentAngerTarget(былНа.getUUID());', 'злится.setPersistentAngerTarget(net.minecraft.world.entity.EntityReference.<net.minecraft.world.entity.LivingEntity>of(былНа));')
+    edit('task/Teleport.java', 'who.getServer()', 'who.level().getServer()', 0)
+    # --- блоки/структуры ---
+    for f in ('move/Snapshot.java', 'move/Carved.java'):
+        edit(f, 'public int getMinBuildHeight() {', 'public int getMinY() {')
+    edit('move/Snapshot.java', 'level.dimensionType().ultraWarm()', 'level.dimension() == net.minecraft.world.level.Level.NETHER')
+    edit('move/Heat.java', 'live.dimensionType().ultraWarm()', 'live.dimension() == net.minecraft.world.level.Level.NETHER')
+    edit('diary/Where.java', 'BlockPos.withinManhattan(ноги, 4, 2, 4)', 'net.donila.friend.compat.Near.manhattan(ноги, 4, 2, 4)')
+    edit('item/Stamp.java', 'BuiltInRegistries.BLOCK.asLookup()', 'BuiltInRegistries.BLOCK')
+    st = 'home/Structures.java'
+    edit(st, 'Structure постройка = реестр.get(имя);', 'Structure постройка = реестр.getValue(имя);')
+    gsub(st, r'StructureStart начало = постройка\.generate\(.*?биом -> true\s*\);', 'StructureStart начало = null;')
+    edit(st, 'StructureStart начало = null;\n         if (!начало.isValid()) {', 'StructureStart начало = null;\n         if (начало == null || !начало.isValid()) {')
+    edit(st, 'getStructureWithPieceAt(где, постройка)', 'getStructureWithPieceAt(где.getX(), где.getY(), где.getZ(), постройка)', 0)
+    edit(st, 'startsForStructure(new ChunkPos(cx + dx, cz + dz), ', 'startsForStructure(cx + dx, cz + dz, ')
+    # --- телепорт, свинг ---
+    for f in ('item/Call.java',):
+        gsub(f, r'server\.teleportTo\(world, x, walker\.getY\(\), z, server\.getYRot\(\), server\.getXRot\(\)\);',
+             'server.teleportTo(world, x, walker.getY(), z, java.util.Set.of(), server.getYRot(), server.getXRot(), true);')
+    gsub('drop/Toss.java', r'(\.swing\(InteractionHand\.\w+, net\.minecraft\.world\.item\.component\.SwingAnimation\.DEFAULT)\)', r'\1, true)', must=False)
+    # --- чат ---
+    gsub('talk/Talk.java', r'new ClickEvent\(Action\.RUN_COMMAND, ', 'new ClickEvent.RunCommand(')
+    gsub('talk/Talk.java', r'new HoverEvent\(\s*net\.minecraft\.network\.chat\.HoverEvent\.Action\.SHOW_TEXT,\s*', 'new net.minecraft.network.chat.HoverEvent.ShowText(')
+    # --- злые вокруг Бори ---
+    z = 'entity/ЗлыеВокругБори.java'
+    edit(z, 'мир.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)', 'мир.getGameRules().get(GameRules.SPAWN_MOBS)')
+    gsub(z, r'NaturalSpawner\.spawnCategoryForChunk\(.*?\}\);', '')
+    edit(z, 'мир.isNaturalSpawningAllowed(к) && ', '')
+    # --- команда ---
+    c = 'debug/BoryaCommand.java'
+    edit(c, 'import net.minecraft.world.item.component.Unbreakable;', '')
+    edit(c, 'new Unbreakable(false)', 'net.minecraft.util.Unit.INSTANCE')
+    edit(c, '.suggests(SuggestionProviders.SUMMONABLE_ENTITIES)', '.suggests((com.mojang.brigadier.suggestion.SuggestionProvider<net.minecraft.commands.CommandSourceStack>)(Object)SuggestionProviders.SUMMONABLE_ENTITIES)')
+    # --- погода ---
+    w2 = 'debug/WeatherPanel.java'
+    gsub(w2, r'верхний\.setWeatherParameters\(', 'net.donila.friend.compat.Sky.weather(верхний, ', must=False)
+    edit(w2, 'import net.minecraft.world.level.storage.ServerLevelData;', 'import net.minecraft.world.level.saveddata.WeatherData;')
+    edit(w2, '(ServerLevelData)верхний.getLevelData()', 'верхний.getWeatherData()')
+    edit(w2, 'ServerLevel верхний, ServerLevelData данные', 'ServerLevel верхний, WeatherData данные')
+    # --- окно Бори ---
+    ok = 'okno/ОкноБори.java'
+    edit(ok, 'import net.minecraft.world.inventory.ClickType;', 'import net.minecraft.world.inventory.ContainerInput;')
+    edit(ok, 'import net.minecraft.world.item.Equipable;', '')
+    edit(ok, 'ClickType type, Player player', 'ContainerInput type, Player player')
+    gsub(ok, r'Equipable в = Equipable\.get\(s\);\s*return в != null && в\.getEquipmentSlot\(\) == ОкноБори\.БРОНЯ\[i\];',
+         'var в = s.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);\n         return в != null && в.slot() == ОкноБори.БРОНЯ[i];')
+    edit('okno/МирВокругБори.java', 'что.isSolidRender(мир, где)', 'что.isSolidRender()')
+    gsub('okno/КуклаБори.java', r'this\.oAttackAnim = this\.приняла.*?\n.*?this\.attackAnim = ф\.замах\(\);\n.*?this\.swingingArm = [^;]+;\n', '')
+    edit('okno/ОкноБориФигура.java', 'б.attackAnim,', 'б.getSwingAnimation(0.0F),')
+    edit('okno/ОкноБориФигура.java', 'б.swingingArm != InteractionHand.OFF_HAND,', 'true,')
+    edit('okno/ОкноБориСущества.java', 'e.attackAnim,', 'e.getSwingAnimation(0.0F),')
+    edit('okno/ОкноБориСущества.java', 'e.swingingArm != InteractionHand.OFF_HAND,', 'true,')
+    edit('okno/ОкноБориСостояние.java', 'б.level().dimensionType().timeOfDay(б.level().getOverworldClockTime())', '(float)(б.level().getOverworldClockTime() % 24000L) / 24000.0F')
+    edit('okno/ЧастицыОкну.java', '(что, true, x, y, z,', '(что, true, false, x, y, z,')
+    # --- убранные отладочные инструменты ---
+    for l in ('import net.donila.friend.debug.HomePlots;', 'import net.donila.friend.debug.Replay;', '      Replay.register();', '      HomePlots.register();'):
+        edit('McFriend.java', l, '')
+
 def run():
     # ---- SavedData ----
     for f in ('skills/WorldSkills.java', 'place/Book.java', 'task/Уход.java', 'home/Presence.java', 'home/Placed.java',
@@ -201,6 +355,7 @@ def run():
             if t != s:
                 wr(p, t)
 
+    run2()
     for w_ in WARN:
         print('ПАТЧ:', w_)
     print('патчей с предупреждениями:', len(WARN))

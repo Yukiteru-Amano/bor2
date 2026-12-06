@@ -18,4 +18,30 @@ public final class ItemNbt {
    public static Optional<ItemStack> load(HolderLookup.Provider reg, Tag tag) {
       return ItemStack.CODEC.parse(reg.createSerializationContext(NbtOps.INSTANCE), tag).result();
    }
+
+   public static net.minecraft.nbt.ListTag saveContainer(HolderLookup.Provider reg, net.minecraft.world.SimpleContainer c) {
+      net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+      for (int i = 0; i < c.getContainerSize(); i++) {
+         ItemStack s = c.getItem(i);
+         if (!s.isEmpty()) {
+            net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+            t.putInt("Slot", i);
+            t.put("Item", save(reg, s));
+            list.add(t);
+         }
+      }
+      return list;
+   }
+
+   public static void loadContainer(HolderLookup.Provider reg, net.minecraft.world.SimpleContainer c, net.minecraft.nbt.ListTag list) {
+      c.clearContent();
+      for (net.minecraft.nbt.Tag e : list) {
+         if (e instanceof net.minecraft.nbt.CompoundTag t) {
+            int slot = t.getIntOr("Slot", -1);
+            if (slot >= 0 && slot < c.getContainerSize() && t.get("Item") != null) {
+               load(reg, t.get("Item")).ifPresent(st -> c.setItem(slot, st));
+            }
+         }
+      }
+   }
 }

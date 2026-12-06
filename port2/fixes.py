@@ -423,7 +423,7 @@ def global_rewrites3():
                        lambda m: (m.group(0) if len(split_args(m.group(2))) != 3 else
                                   '%s.knockback(%s, %s.damageSources().generic(), 1.0F);' % (m.group(1), m.group(2), m.group(1))), t)
             t = rewrite_calls(t, 'moveTo', lambda a: '.setPos(%s)' % ', '.join(a) if len(a) == 3 else None)
-            t = re.sub(r'\b((?:EntityTypes|ModEntities)\.\w+)\.create\((\w+)\)',
+            t = re.sub(r'\b((?:EntityTypes|ModEntities)\.\w+)\.create\(([\w.]+)\)',
                        r'\1.create(\2, net.minecraft.world.entity.EntitySpawnReason.COMMAND)', t)
             t = t.replace('Direction.getNearest(', 'Direction.getApproximateNearest(')
             t = t.replace('ChunkPos::toLong', 'ChunkPos::pack')
@@ -431,8 +431,8 @@ def global_rewrites3():
             t = t.replace('.getSharedSpawnPos()', '.getRespawnData().pos()')
             t = re.sub(r'(\w+)\.getRespawnPosition\(\)', r'net.donila.friend.compat.Respawn.pos(\1)', t)
             t = re.sub(r'(\w+)\.getRespawnDimension\(\)', r'net.donila.friend.compat.Respawn.dim(\1)', t)
-            t = re.sub(r'([\w.()]+)\.getMoonPhase\(\)', r'net.donila.friend.compat.Sky.moonPhase(\1)', t)
-            t = re.sub(r'([\w.()]+)\.getSunAngle\(1\.0F\)', r'net.donila.friend.compat.Sky.sunAngle(\1)', t)
+            t = re.sub(r'(?<![\w.])(\w+(?:\.\w+\(\))*)\.getMoonPhase\(\)', r'net.donila.friend.compat.Sky.moonPhase(\1)', t)
+            t = re.sub(r'(?<![\w.])(\w+(?:\.\w+\(\))*)\.getSunAngle\(1\.0F\)', r'net.donila.friend.compat.Sky.sunAngle(\1)', t)
             t = re.sub(r'\.coldEnoughToSnow\((\w+)\)', r'.coldEnoughToSnow(\1, 63)', t)
             t = re.sub(r'([\w.()]+)\.getLevelData\(\)\.isThundering\(\)', r'\1.isThundering()', t)
             t = re.sub(r'BuiltInRegistries\.(\w+)\.get\(', r'BuiltInRegistries.\1.getValue(', t)
@@ -441,7 +441,6 @@ def global_rewrites3():
             t = t.replace('net.minecraft.world.entity.projectile.AbstractArrow', 'net.minecraft.world.entity.projectile.arrow.AbstractArrow')
             t = rewrite_calls(t, 'doHurtTarget', lambda a: None)
             t = re.sub(r'(\w+)\.doHurtTarget\((\w+)\)', r'\1.doHurtTarget((net.minecraft.server.level.ServerLevel) \1.level(), \2)', t)
-            t = re.sub(r'([\w.()]+)\.getCenter\(\)', r'net.minecraft.world.phys.Vec3.atCenterOf(\1)', t) if f == 'Wheel.java' else t
             t = t.replace('SoundEvents.CAT_HURT,', 'SoundEvents.CAT_HURT_BABY.value(),').replace('SoundEvents.CAT_PURR,', 'SoundEvents.CAT_PURR_BABY.value(),')
             t = t.replace('writeResourceLocation(', 'writeIdentifier(').replace('readResourceLocation()', 'readIdentifier()')
             t = re.sub(r'^import net\.minecraft\.world\.level\.saveddata\.SavedData\.Factory;', '', t, flags=re.M)

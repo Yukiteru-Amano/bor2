@@ -17,4 +17,13 @@ public final class Sky {
       double d1 = 0.5 - Math.cos(d0 * Math.PI) / 2.0;
       return (float)((d0 * 2.0 + d1) / 3.0);
    }
+
+   public static void weather(net.minecraft.server.level.ServerLevel l, int clear, int rain, boolean raining, boolean thunder) {
+      var w = l.getWeatherData();
+      w.setClearWeatherTime(clear);
+      w.setRainTime(rain);
+      w.setThunderTime(rain);
+      w.setRaining(raining);
+      w.setThundering(thunder);
+   }
 }

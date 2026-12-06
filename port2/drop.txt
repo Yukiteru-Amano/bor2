@@ -43,3 +43,8 @@ debug/ПроверкаСписок.java
 debug/ПроверкаСтройка.java
 debug/ПроверкаХодьба.java
 debug/ПроверкаШахта.java
+debug/Replay.java
+debug/HomePlots.java
+debug/CavePlots.java
+debug/ЗаписьСцены.java
+debug/Отметка.java
