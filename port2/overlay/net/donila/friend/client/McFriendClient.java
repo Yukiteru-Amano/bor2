@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.donila.friend.McFriend;
+import net.donila.friend.debug.PathReport;
+import net.donila.friend.debug.RouteReport;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.face.Peepers;
 
@@ -21,6 +24,8 @@ public class McFriendClient implements ClientModInitializer {
       EntityRendererRegistry.register(ModEntities.WALKER, WalkerRenderer::new);
       EntityRendererRegistry.register(ModEntities.BORYA, BoryaRenderer::new);
       EntityRendererRegistry.register(Peepers.PEEPER, PeeperRenderer::new);
+      ClientPlayNetworking.registerGlobalReceiver(RouteReport.TYPE, (payload, ctx) -> { });
+      ClientPlayNetworking.registerGlobalReceiver(PathReport.TYPE, (payload, ctx) -> { });
       HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, McFriend.id("bubbles"), (graphics, tracker) -> BubbleHud.draw(graphics));
       ClientTickEvents.END_CLIENT_TICK.register(Bubbles::слушать);
       ClientTickEvents.END_CLIENT_TICK.register(МирЗагруженКлиент::тик);

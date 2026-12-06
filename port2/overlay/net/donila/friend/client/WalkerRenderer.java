@@ -8,6 +8,8 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
@@ -32,5 +34,16 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, AvatarRend
    @Override
    public Identifier getTextureLocation(AvatarRenderState state) {
       return this.skin;
+   }
+
+   @Override
+   protected RenderType getRenderType(AvatarRenderState state, boolean visible, boolean translucent, boolean outline) {
+      if (translucent) {
+         return RenderTypes.entityTranslucentCull(this.skin);
+      } else if (visible) {
+         return RenderTypes.entityCutout(this.skin);
+      } else {
+         return outline ? RenderTypes.outline(this.skin) : null;
+      }
    }
 }

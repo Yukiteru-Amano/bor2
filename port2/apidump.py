@@ -24,7 +24,7 @@ print('classes dumped:', total, 'size:', os.path.getsize('../out/api.txt.gz'))
 # дизассемблирование выбранных классов (для разбора рендера и миксинов)
 want = ['net.minecraft.client.renderer.entity.HumanoidMobRenderer', 'net.minecraft.client.renderer.entity.LivingEntityRenderer',
         'net.minecraft.client.renderer.entity.player.AvatarRenderer', 'net.minecraft.client.renderer.entity.AvatarRenderer',
-        'net.minecraft.world.entity.Mob', 'net.minecraft.world.level.NaturalSpawner', 'net.minecraft.client.gui.Gui']
+        'net.minecraft.world.entity.Mob', 'net.minecraft.world.level.NaturalSpawner', 'net.minecraft.client.gui.Gui', 'net.minecraft.client.model.Model', 'net.minecraft.client.model.EntityModel', 'net.minecraft.client.model.HumanoidModel', 'net.minecraft.client.model.player.PlayerModel', 'net.minecraft.client.renderer.entity.state.AvatarRenderState']
 with open('../out/disasm.txt', 'w', encoding='utf-8') as d:
     for jar in jars:
         z = zipfile.ZipFile(jar)
