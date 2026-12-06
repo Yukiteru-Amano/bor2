@@ -98,14 +98,18 @@ def fix_line(line):
 
 def apply_optional():
     n = 0
-    for rel, lines in data.get('optional', {}).items():
+    allopt = {}
+    for key in ('optional', 'optional2'):
+        for rel, lines in data.get(key, {}).items():
+            allopt.setdefault(rel, set()).update(lines)
+    for rel, lines in allopt.items():
         p = os.path.join(JV, rel)
         if not os.path.exists(p):
             continue
         src = read(p).split('\n')
         for ln in lines:
             if 1 <= ln <= len(src):
-                new = fix_line(src[ln - 1])
+                new = re.sub(r'\.contains\(("[^"]*"), \d+\)', r'.contains(\1)', fix_line(src[ln - 1]))
                 if new != src[ln - 1]:
                     src[ln - 1] = new
                     n += 1
@@ -260,7 +264,7 @@ def global_rewrites():
             t = re.sub(r'\.getDayTime\(\)', '.getOverworldClockTime()', t)
             t = re.sub(r'\.isDay\(\)', '.isBrightOutside()', t)
             t = re.sub(r'\.serverLevel\(\)', '.level()', t)
-            t = re.sub(r'\b(Blocks|Items)\.(%s)_(BED|WOOL|CARPET)\b' % '|'.join(sorted(COLORS, key=len, reverse=True)),
+            t = re.sub(r'\b(Blocks|Items)\.(%s)_(BED|WOOL|CARPET|STAINED_GLASS)\b' % '|'.join(sorted(COLORS, key=len, reverse=True)),
                        lambda m: '%s.%s.%s()' % (m.group(1), m.group(3), COLORS[m.group(2)]), t)
             used = set()
             def et_sub(m):
@@ -402,6 +406,51 @@ def item_rewrites():
                 write(p, t); n += 1
     print('item rewrites in files:', n)
 
+# ---------- круг 8 ----------
+def global_rewrites3():
+    n = 0
+    for root, _, files in os.walk(JV):
+        for f in files:
+            if not f.endswith('.java'):
+                continue
+            p = os.path.join(root, f)
+            s = read(p)
+            t = s
+            t = re.sub(r'\b(\w+)\.spawnAtLocation\(([^(),]*(?:\([^()]*\))?[^(),]*)\)',
+                       r'\1.spawnAtLocation((net.minecraft.server.level.ServerLevel) \1.level(), \2)', t)
+            t = rewrite_calls(t, 'playNotifySound', lambda a: '.playSound(%s, %s, %s)' % (a[0], a[2], a[3]) if len(a) == 4 else None)
+            t = re.sub(r'\b(?!super\b)(\w+)\.knockback\(([^;]*?)\);',
+                       lambda m: (m.group(0) if len(split_args(m.group(2))) != 3 else
+                                  '%s.knockback(%s, %s.damageSources().generic(), 1.0F);' % (m.group(1), m.group(2), m.group(1))), t)
+            t = rewrite_calls(t, 'moveTo', lambda a: '.setPos(%s)' % ', '.join(a) if len(a) == 3 else None)
+            t = re.sub(r'\b((?:EntityTypes|ModEntities)\.\w+)\.create\((\w+)\)',
+                       r'\1.create(\2, net.minecraft.world.entity.EntitySpawnReason.COMMAND)', t)
+            t = t.replace('Direction.getNearest(', 'Direction.getApproximateNearest(')
+            t = t.replace('ChunkPos::toLong', 'ChunkPos::pack')
+            t = re.sub(r'(?<!\.)\b(\w+)\.toLong\(\)', r'\1.pack()', t)
+            t = t.replace('.getSharedSpawnPos()', '.getRespawnData().pos()')
+            t = re.sub(r'(\w+)\.getRespawnPosition\(\)', r'net.donila.friend.compat.Respawn.pos(\1)', t)
+            t = re.sub(r'(\w+)\.getRespawnDimension\(\)', r'net.donila.friend.compat.Respawn.dim(\1)', t)
+            t = re.sub(r'([\w.()]+)\.getMoonPhase\(\)', r'net.donila.friend.compat.Sky.moonPhase(\1)', t)
+            t = re.sub(r'([\w.()]+)\.getSunAngle\(1\.0F\)', r'net.donila.friend.compat.Sky.sunAngle(\1)', t)
+            t = re.sub(r'\.coldEnoughToSnow\((\w+)\)', r'.coldEnoughToSnow(\1, 63)', t)
+            t = re.sub(r'([\w.()]+)\.getLevelData\(\)\.isThundering\(\)', r'\1.isThundering()', t)
+            t = re.sub(r'BuiltInRegistries\.(\w+)\.get\(', r'BuiltInRegistries.\1.getValue(', t)
+            t = re.sub(r'\b(игрок|to)\.server\b(?!\()', r'\1.level().getServer()', t)
+            t = t.replace('.hasImpulse = true', '.needsSync = true')
+            t = t.replace('net.minecraft.world.entity.projectile.AbstractArrow', 'net.minecraft.world.entity.projectile.arrow.AbstractArrow')
+            t = rewrite_calls(t, 'doHurtTarget', lambda a: None)
+            t = re.sub(r'(\w+)\.doHurtTarget\((\w+)\)', r'\1.doHurtTarget((net.minecraft.server.level.ServerLevel) \1.level(), \2)', t)
+            t = re.sub(r'([\w.()]+)\.getCenter\(\)', r'net.minecraft.world.phys.Vec3.atCenterOf(\1)', t) if f == 'Wheel.java' else t
+            t = t.replace('SoundEvents.CAT_HURT,', 'SoundEvents.CAT_HURT_BABY.value(),').replace('SoundEvents.CAT_PURR,', 'SoundEvents.CAT_PURR_BABY.value(),')
+            t = t.replace('writeResourceLocation(', 'writeIdentifier(').replace('readResourceLocation()', 'readIdentifier()')
+            t = re.sub(r'^import net\.minecraft\.world\.level\.saveddata\.SavedData\.Factory;', '', t, flags=re.M)
+            if '/mixin/' in p.replace(os.sep, '/'):
+                t = re.sub(r'\(([A-Z]\w*)\)this\b', r'(\1)(Object)this', t)
+            if t != s:
+                write(p, t); n += 1
+    print('global rewrites 3 in files:', n)
+
 if __name__ == '__main__':
     apply_optional()
     rename_classes()
@@ -409,4 +458,5 @@ if __name__ == '__main__':
     apply_line_fixes()
     global_rewrites2()
     item_rewrites()
+    global_rewrites3()
     repair_imports()

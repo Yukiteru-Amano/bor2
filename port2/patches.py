@@ -150,9 +150,7 @@ def run():
     redit(w, r'protected void customServerAiStep\(\) \{\s*super\.customServerAiStep\(\);',
           'protected void customServerAiStep(ServerLevel stepLevel) {\n      super.customServerAiStep(stepLevel);')
     redit(w, r'if \(this\.swinging\) \{.*?\n      \}\n\n      this\.attackAnim = this\.swingTime / 6\.0F;', '')
-    edit(w, 'Direction.getNearest(toMe.x, toMe.y, toMe.z)', 'Direction.getApproximateNearest(toMe.x, toMe.y, toMe.z)')
     remove_method(w, r'public boolean updateFluidHeightAndDoFluidPushing\(TagKey<Fluid> \w+, double \w+\) \{')
-    edit(w, 'this.hasImpulse = true;', 'this.needsSync = true;')
     edit(w, 'player.getInventory().placeItemBackInInventory(held);',
          'player.getInventory().placeItemBackInInventory(held, net.minecraft.util.Prediction.SERVER_ONLY);')
     edit(w, 'list.add(stack.save(this.registryAccess(), one));',
@@ -170,15 +168,12 @@ def run():
     remove_method(b, r'public void lerpTo\(double \w+, double \w+, double \w+, float \w+, float \w+, int \w+\) \{')
     redit(b, r'public void knockback\(double (\w+), double (\w+), double (\w+)\) \{\s*if \(!this\.вЩитСейчас\) \{\s*super\.knockback\(\1, \2, \3\);',
           r'public void knockback(double \1, double \2, double \3, DamageSource kbSource, float kbAmount) {\n      if (!this.вЩитСейчас) {\n         super.knockback(\1, \2, \3, kbSource, kbAmount);')
-    edit(b, 'кому.knockback(0.4, this.getX() - кому.getX(), this.getZ() - кому.getZ());',
-         'кому.knockback(0.4, this.getX() - кому.getX(), this.getZ() - кому.getZ(), this.сдачиУдар(), 1.0F);')
     edit(b, 'кому.hurtMarked = true;', ';')
     edit(b, 'this.dropLeash(true, true);', 'this.dropLeash();')
     edit(b, 'SoundEvents.CAT_HURT;', 'SoundEvents.CAT_HURT_BABY.value();')
     redit(b, r'SoundEvents\.(SHIELD_BREAK|SHIELD_BLOCK),', r'SoundEvents.\1.value(),', must=False)
     edit(b, '.getHolder(СДАЧИ_ВИД)', '.get(СДАЧИ_ВИД)')
     edit(b, '.isInstantenous()', '.isInstantaneous()')
-    edit(b, 'верх.getSharedSpawnPos()', 'верх.getRespawnData().pos()')
     redit(b, r'public void startSleeping\(BlockPos (\w+)\) \{', r'public boolean startSleeping(BlockPos \1) {')
     edit(b, 'super.startSleeping(где);', 'return super.startSleeping(где);')
     edit(b, 'public boolean canChangeDimensions(Level откуда, Level куда)', 'public boolean canTeleport(Level откуда, Level куда)')
