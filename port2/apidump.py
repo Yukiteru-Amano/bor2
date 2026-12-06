@@ -20,3 +20,17 @@ for jar in jars:
     total += len(names)
 out.close()
 print('classes dumped:', total, 'size:', os.path.getsize('../out/api.txt.gz'))
+
+# дизассемблирование выбранных классов (для разбора рендера и миксинов)
+want = ['net.minecraft.client.renderer.entity.HumanoidMobRenderer', 'net.minecraft.client.renderer.entity.LivingEntityRenderer',
+        'net.minecraft.client.renderer.entity.player.AvatarRenderer', 'net.minecraft.client.renderer.entity.AvatarRenderer',
+        'net.minecraft.world.entity.Mob', 'net.minecraft.world.level.NaturalSpawner', 'net.minecraft.client.gui.Gui']
+with open('../out/disasm.txt', 'w', encoding='utf-8') as d:
+    for jar in jars:
+        z = zipfile.ZipFile(jar)
+        have = set(n[:-6].replace('/', '.') for n in z.namelist() if n.endswith('.class'))
+        names = [w for w in want if w in have]
+        if names:
+            r = subprocess.run(['javap', '-c', '-p', '-cp', jar] + names, capture_output=True, text=True, errors='replace')
+            d.write(r.stdout)
+print('disasm size:', os.path.getsize('../out/disasm.txt'))
