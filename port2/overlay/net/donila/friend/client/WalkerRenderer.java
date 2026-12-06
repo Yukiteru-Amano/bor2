@@ -28,6 +28,31 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, AvatarRend
       org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[17] создан {} со скином {}", this.getClass().getSimpleName(), skin);
    }
 
+
+   private void once(String what) {
+      if (LOGGED.add(what + ":" + this.getClass().getName())) {
+         org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[18] {} вызван у {}", what, this.getClass().getSimpleName());
+      }
+   }
+
+   @Override
+   public boolean shouldRender(WalkerEntity entity, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z, float partial) {
+      once("shouldRender " + entity.getClass().getSimpleName());
+      return super.shouldRender(entity, frustum, x, y, z, partial);
+   }
+
+   @Override
+   public void extractRenderState(WalkerEntity entity, AvatarRenderState state, float partial) {
+      once("extractRenderState");
+      super.extractRenderState(entity, state, partial);
+   }
+
+   @Override
+   public void submit(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+      once("submit");
+      super.submit(state, pose, collector, camera);
+   }
+
    @Override
    public AvatarRenderState createRenderState() {
       return new AvatarRenderState();
