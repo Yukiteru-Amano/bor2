@@ -53,6 +53,18 @@ jobs:
           sort ../out/errors.txt | sed -E 's/^[^ ]+ error: //' | sort | uniq -c | sort -rn | head -80 > ../out/top.txt || true
           cat ../out/top.txt
           tail -30 build.log
+      - name: Сборка jar
+        working-directory: port2
+        run: |
+          if [ "$(cat code.txt)" = "0" ]; then
+            gradle build -x test --no-daemon > jar.log 2>&1 || (tail -40 jar.log; exit 1)
+            ls -la build/libs
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: borya-jar
+          path: port2/build/libs/*.jar
+          if-no-files-found: warn
       - name: Выгрузка API новой версии
         if: always()
         working-directory: port2
