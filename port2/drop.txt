@@ -48,3 +48,7 @@ debug/HomePlots.java
 debug/CavePlots.java
 debug/ЗаписьСцены.java
 debug/Отметка.java
+client/FaceLayer.java
+client/BoryaModel.java
+client/Heads.java
+client/mixin/ModelHeads.java

@@ -277,6 +277,19 @@ def run2():
     edit('okno/ОкноБориСущества.java', 'e.swingingArm != InteractionHand.OFF_HAND,', 'true,')
     edit('okno/ОкноБориСостояние.java', 'б.level().dimensionType().timeOfDay(б.level().getOverworldClockTime())', '(float)(б.level().getOverworldClockTime() % 24000L) / 24000.0F')
     edit('okno/ЧастицыОкну.java', '(что, true, x, y, z,', '(что, true, false, x, y, z,')
+    # --- круг 10: ядро ---
+    edit('task/Роща.java', 'Boolean.getBooleanOr("mcfriend.grove.stand", false)', 'Boolean.getBoolean("mcfriend.grove.stand")')
+    edit('entity/FriendEntity.java', 'this.pickUpItem(item);', 'this.pickUpItem((ServerLevel)this.level(), item);')
+    edit('entity/PickUpGoal.java', 'this.friend.wantsToPickUp(itemx.getItem())', 'this.friend.wantsToPickUp((net.minecraft.server.level.ServerLevel)this.friend.level(), itemx.getItem())')
+    edit('entity/ЗлыеВокругБори.java', ' && мир.getServer().isSpawningMonsters()', '')
+    edit('wheel/Wheel.java', 'где.getCenter()', 'net.minecraft.world.phys.Vec3.atCenterOf(где)')
+    # --- клиент (этап А) ---
+    edit('client/Bubbles.java', 'import net.minecraft.client.renderer.MultiBufferSource;', '')
+    remove_method('client/Bubbles.java', r'public static void draw\(Entity who')
+    edit('client/BubbleHud.java', ' && !игра.options.hideGui', '')
+    edit('client/BubbleHud.java', 'холст.drawString(шрифт, строка, x, y, -1, true);', 'холст.text(шрифт, строка, x, y, -1, true);')
+    edit('client/BubbleHud.java', '      double нужно = 0.0;\n      int верх', '      if (true) {\n         return 0.0;\n      }\n\n      double нужно = 0.0;\n      int верх')
+    edit('client/МирЗагруженКлиент.java', 'игра.screen == null', 'игра.gui.screen() == null')
     # --- убранные отладочные инструменты ---
     for l in ('import net.donila.friend.debug.HomePlots;', 'import net.donila.friend.debug.Replay;', '      Replay.register();', '      HomePlots.register();'):
         edit('McFriend.java', l, '')
