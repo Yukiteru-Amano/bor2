@@ -290,6 +290,7 @@ def run2():
     edit('client/BubbleHud.java', 'холст.drawString(шрифт, строка, x, y, -1, true);', 'холст.text(шрифт, строка, x, y, -1, true);')
     edit('client/BubbleHud.java', '      double нужно = 0.0;\n      int верх', '      if (true) {\n         return 0.0;\n      }\n\n      double нужно = 0.0;\n      int верх')
     edit('client/МирЗагруженКлиент.java', 'игра.screen == null', 'игра.gui.screen() == null')
+    edit('task/NothingToDo.java', 'видно = клетка -> Shelter.сухо(мир, клетка) && видно.test(клетка);', 'Predicate<BlockPos> видноДо = видно;\n         видно = клетка -> Shelter.сухо(мир, клетка) && видноДо.test(клетка);')
     # --- убранные отладочные инструменты ---
     for l in ('import net.donila.friend.debug.HomePlots;', 'import net.donila.friend.debug.Replay;', '      Replay.register();', '      HomePlots.register();'):
         edit('McFriend.java', l, '')
