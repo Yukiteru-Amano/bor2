@@ -2,7 +2,7 @@
 import gzip, os, subprocess, sys, zipfile
 
 jars = [l.strip() for l in open('build/api/classpath.txt') if l.strip().endswith('.jar')]
-keep = ('net/minecraft/', 'com/mojang/blaze3d/', 'com/mojang/math/', 'net/fabricmc/fabric/api/')
+keep = ('net/minecraft/', 'com/mojang/blaze3d/', 'com/mojang/math/', 'com/mojang/renderpearl/', 'net/fabricmc/fabric/api/')
 out = gzip.open('../out/api.txt.gz', 'wt', encoding='utf-8')
 total = 0
 for jar in jars:
