@@ -7,13 +7,12 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
-public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, HumanoidRenderState, HumanoidModel<HumanoidRenderState>> {
+public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, FacedState, HumanoidModel<FacedState>> {
    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/player/slim/alex.png");
    private final Identifier skin;
    private static final java.util.Set<String> LOGGED = new java.util.HashSet<>();
@@ -23,8 +22,9 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, HumanoidRe
    }
 
    protected WalkerRenderer(Context context, Identifier skin) {
-      super(context, new HumanoidModel<HumanoidRenderState>(context.bakeLayer(ModelLayers.PLAYER_SLIM)), 0.5F);
+      super(context, new HumanoidModel<FacedState>(context.bakeLayer(ModelLayers.PLAYER_SLIM)), 0.5F);
       this.skin = skin;
+      this.addLayer(new FaceLayer<>(this));
       org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[17] создан {} со скином {}", this.getClass().getSimpleName(), skin);
    }
 
@@ -42,24 +42,25 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, HumanoidRe
    }
 
    @Override
-   public void extractRenderState(WalkerEntity entity, HumanoidRenderState state, float partial) {
+   public void extractRenderState(WalkerEntity entity, FacedState state, float partial) {
       once("extractRenderState");
       super.extractRenderState(entity, state, partial);
+      state.who = entity;
    }
 
    @Override
-   public void submit(HumanoidRenderState state, com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+   public void submit(FacedState state, com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState camera) {
       once("submit");
       super.submit(state, pose, collector, camera);
    }
 
    @Override
-   public HumanoidRenderState createRenderState() {
-      return new HumanoidRenderState();
+   public FacedState createRenderState() {
+      return new FacedState();
    }
 
    @Override
-   public Identifier getTextureLocation(HumanoidRenderState state) {
+   public Identifier getTextureLocation(FacedState state) {
       if (LOGGED.add("tex:" + this.getClass().getName())) {
          org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[17] getTextureLocation {} -> {}", this.getClass().getSimpleName(), this.skin);
       }
@@ -67,7 +68,7 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, HumanoidRe
    }
 
    @Override
-   protected RenderType getRenderType(HumanoidRenderState state, boolean visible, boolean translucent, boolean outline) {
+   protected RenderType getRenderType(FacedState state, boolean visible, boolean translucent, boolean outline) {
       if (LOGGED.add(this.getClass().getName())) {
          org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР {}: текстура {}, класс текстуры {}", this.getClass().getSimpleName(), this.skin,
             net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(this.skin).getClass().getName());
