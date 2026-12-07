@@ -308,6 +308,123 @@ def run2():
     for l in ('import net.donila.friend.debug.HomePlots;', 'import net.donila.friend.debug.Replay;', '      Replay.register();', '      HomePlots.register();'):
         edit('McFriend.java', l, '')
 
+def gui_fix(rel):
+    """Общие правки экранов под GUI 26.x (GuiGraphicsExtractor, события ввода, 2D-матрицы)."""
+    from fixes import find_close, split_args, rewrite_calls
+    p = JV + rel
+    if not os.path.exists(p):
+        WARN.append('нет файла ' + rel); return
+    s = rd(p)
+    # убрать вызовы старого GL-состояния
+    s = re.sub(r'^[ \t]*RenderSystem\.\w+\([^;\n]*\);[ \t]*\n', '', s, flags=re.M)
+    s = re.sub(r'^[ \t]*\w+\.(?:flush|setColor)\([^;\n]*\);[ \t]*\n', '', s, flags=re.M)
+    s = s.replace('PoseStack pose = ', 'org.joml.Matrix3x2fStack pose = ')
+    s = re.sub(r'\bpushPose\(\)', 'pushMatrix()', s)
+    s = re.sub(r'\bpopPose\(\)', 'popMatrix()', s)
+    # translate/scale с тремя аргументами -> с двумя (только для pose)
+    def cut3(m_name):
+        nonlocal s
+        pat = re.compile(r'((?:\bpose|\.pose\(\)))\.' + m_name + r'\(')
+        pos, res = 0, ''
+        while True:
+            m = pat.search(s, pos)
+            if not m:
+                s = res + s[pos:]; return
+            op = m.end() - 1
+            cl = find_close(s, op)
+            args = split_args(s[op + 1:cl])
+            if len(args) == 3:
+                res += s[pos:op + 1] + args[0].strip() + ', ' + args[1].strip() + ')'
+            else:
+                res += s[pos:cl + 1]
+            pos = cl + 1
+    cut3('translate'); cut3('scale')
+    s = re.sub(r'\.drawString\(', '.text(', s)
+    s = re.sub(r'\.renderItem\(', '.item(', s)
+    s = re.sub(r'\.renderTooltip\(this\.font,\s*', '.setTooltipForNextFrame(', s)
+    s = s.replace('this.minecraft.setScreen(', 'this.minecraft.setScreenAndShow(')
+    s = s.replace('Type.KEYSYM', 'Type.KEYBOARD')
+    s = re.sub(r'InputConstants\.isKeyDown\([^,()]+\.getWindow\(\)\.getWindow\(\),\s*', 'InputConstants.isKeyDown(', s)
+    def pipe(name):
+        def fn(args):
+            if args and args[0].strip().startswith('RenderPipelines'):
+                return None
+            return '.' + name + '(RenderPipelines.GUI_TEXTURED, ' + ', '.join(a.strip() for a in args) + ')'
+        return fn
+    s = rewrite_calls(s, 'blitSprite', pipe('blitSprite'))
+    # события ввода
+    s = re.sub(r'public void render\(GuiGraphicsExtractor (\w+), int (\w+), int (\w+), float (\w+)\)', r'public void extractRenderState(GuiGraphicsExtractor \1, int \2, int \3, float \4)', s)
+    s = re.sub(r'public void renderBackground\(GuiGraphicsExtractor (\w+), int (\w+), int (\w+), float (\w+)\)', r'public void extractBackground(GuiGraphicsExtractor \1, int \2, int \3, float \4)', s)
+    s = re.sub(r'public boolean mouseClicked\(double (\w+), double (\w+), int (\w+)\) \{',
+               r'public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {\n      double \1 = event.x();\n      double \2 = event.y();\n      int \3 = event.button();', s)
+    s = re.sub(r'public boolean mouseReleased\(double (\w+), double (\w+), int (\w+)\) \{',
+               r'public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {\n      double \1 = event.x();\n      double \2 = event.y();\n      int \3 = event.button();', s)
+    s = re.sub(r'public boolean mouseDragged\(double (\w+), double (\w+), int (\w+), double (\w+), double (\w+)\) \{',
+               r'public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double \4, double \5) {\n      double \1 = event.x();\n      double \2 = event.y();\n      int \3 = event.button();', s)
+    s = re.sub(r'public boolean keyPressed\(int (\w+), int (\w+), int (\w+)\) \{',
+               r'public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {\n      int \1 = event.key();\n      int \2 = event.scancode();\n      int \3 = event.modifiers();', s)
+    s = re.sub(r'public boolean keyReleased\(int (\w+), int (\w+), int (\w+)\) \{',
+               r'public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {\n      int \1 = event.key();\n      int \2 = event.scancode();\n      int \3 = event.modifiers();', s)
+    s = re.sub(r'public boolean charTyped\(char (\w+), int (\w+)\) \{',
+               r'public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {\n      char \1 = (char)event.codepoint();\n      int \2 = 0;', s)
+    s = re.sub(r'super\.keyPressed\([^;]*\);', 'super.keyPressed(event);', s)
+    s = re.sub(r'super\.keyReleased\([^;]*\);', 'super.keyReleased(event);', s)
+    s = re.sub(r'super\.mouseClicked\([^;]*\);', 'super.mouseClicked(event, doubleClick);', s)
+    s = re.sub(r'super\.mouseReleased\([^;]*\);', 'super.mouseReleased(event);', s)
+    s = re.sub(r'super\.charTyped\([^;]*\);', 'super.charTyped(event);', s)
+    s = re.sub(r'(\w+)\.matches\(\s*keyCode\s*,\s*scanCode\s*\)', r'\1.matches(event)', s)
+    # звуки: SoundEvents.X -> .value()
+    s = s.replace('SoundEvents.CAT_PURREOW', 'SoundEvents.CAT_PURREOW_BABY').replace('SoundEvents.CHICKEN_AMBIENT', 'SoundEvents.CHICKEN_AMBIENT_BABY')
+    s = re.sub(r'\bSoundEvents\.([A-Z_0-9]+)\b(?!\.)', r'SoundEvents.\1.value()', s)
+    for imp in ('net.minecraft.client.renderer.RenderPipelines',):
+        if 'import ' + imp + ';' not in s:
+            s = re.sub(r'(package [\w.]+;\n)', r'\1\nimport ' + imp + ';', s, count=1)
+    wr(p, s)
+
+def run3():
+    gui_fix('client/wheel/WheelScreen.java')
+    w = 'client/wheel/WheelScreen.java'
+    # кнопка: прозрачность через цвет вместо setColor (setColor удалён общей правкой)
+    redit(w, r'(g\.blitSprite\(RenderPipelines\.GUI_TEXTURED, !можно \? КНОПКА_НЕЛЬЗЯ : \(наведена \? КНОПКА_НАД : КНОПКА\), -w / 2, -h / 2, w, h)\)', r'\1, argb(o, 1.0F, 1.0F, 1.0F))')
+    # линии кольца: вместо VertexConsumer рисуем повёрнутыми прямоугольниками
+    redit(w, r'      Matrix4f м = g\.pose\(\)\.last\(\)\.pose\(\);\n      VertexConsumer кисть = g\.bufferSource\(\)\.getBuffer\(RenderType\.gui\(\)\);\n', '')
+    redit(w, r'кисть,\s*м,\s*', 'g, ')
+    redit(w, r'\bпятно\(g, this\.cx, this\.cy, r0, 0\.34F \* qo\);', '// пятно: мягкое затемнение под кольцом не рисуем')
+    remove_method(w, r'private static void линия\(VertexConsumer')
+    remove_method(w, r'private static void дуга\(VertexConsumer')
+    remove_method(w, r'private static void пятно\(VertexConsumer')
+    redit(w, r'(   private static int argb\(float a, float r, float g, float b\) \{)', r"""   private static void линия(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float толщина, int цвет) {
+      float dx = x1 - x0;
+      float dy = y1 - y0;
+      float d = (float)Math.hypot(dx, dy);
+      if (!(d < 0.01F)) {
+         g.pose().pushMatrix();
+         g.pose().translate(x0, y0);
+         g.pose().rotate((float)Math.atan2(dy, dx));
+         g.pose().scale(1.0F, толщина);
+         g.pose().translate(0.0F, -0.5F);
+         g.fill(0, 0, (int)Math.ceil(d), 1, цвет);
+         g.pose().popMatrix();
+      }
+   }
+
+   private static void дуга(GuiGraphicsExtractor g, float cx, float cy, float R, float от, float до, float толщина, int цвет) {
+      int кусков = Math.max(1, (int)Math.ceil((до - от) / Math.toRadians(4.0)));
+      float шаг = (до - от) / кусков;
+
+      for (int i = 0; i < кусков; i++) {
+         float а = от + i * шаг;
+         float б = а + шаг;
+         линия(g, cx + R * (float)Math.cos(а - 0.002F), cy + R * (float)Math.sin(а - 0.002F), cx + R * (float)Math.cos(б + 0.002F), cy + R * (float)Math.sin(б + 0.002F), толщина, цвет);
+      }
+   }
+
+\1""")
+    # подписи
+    redit(w, r'private void рисоватьЛинии\(GuiGraphicsExtractor g\)', 'private void рисоватьЛинии(GuiGraphicsExtractor g)', must=False)
+    # клавиша
+    # ключи SkillSounds не трогаем (экран скиллов пока выключен)
+
 def run():
     # ---- SavedData ----
     for f in ('skills/WorldSkills.java', 'place/Book.java', 'task/Уход.java', 'home/Presence.java', 'home/Placed.java',
@@ -383,6 +500,7 @@ def run():
                 wr(p, t)
 
     run2()
+    run3()
     for w_ in WARN:
         print('ПАТЧ:', w_)
     print('патчей с предупреждениями:', len(WARN))

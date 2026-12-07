@@ -51,3 +51,4 @@ client/BoryaModel.java
 client/Heads.java
 client/mixin/ModelHeads.java
 mixin/OrbAccess.java
+client/skills/

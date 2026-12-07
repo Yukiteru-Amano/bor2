@@ -9,9 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.donila.friend.McFriend;
-import net.donila.friend.client.skills.SkillsScreen;
 import net.donila.friend.client.wheel.WheelScreen;
-import net.donila.friend.skills.ОкноШахты;
 import net.donila.friend.wheel.WheelAsk;
 import net.donila.friend.wheel.WheelShow;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -28,36 +26,19 @@ import net.donila.friend.face.Peepers;
 // рендер сущностей, облачко над инвентарём и тики. Лицо, экраны, колесо и отладку вернём на этапе B.
 @Environment(EnvType.CLIENT)
 public class McFriendClient implements ClientModInitializer {
-   private static KeyMapping openSkills;
    private static KeyMapping openWheel;
 
    @Override
    public void onInitializeClient() {
       KeyMapping.Category категория = new KeyMapping.Category(McFriend.id("main"));
-      openSkills = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.skills", InputConstants.Type.KEYSYM, 75, категория));
-      SkillsScreen.клавиша = openSkills;
-      openWheel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.wheel", InputConstants.Type.KEYSYM, 82, категория));
+      openWheel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.wheel", InputConstants.Type.KEYBOARD, 82, категория));
       WheelScreen.клавиша = openWheel;
-      ClientPlayNetworking.registerGlobalReceiver(ОкноШахты.TYPE, (payload, context) -> context.client().execute(() -> SkillsScreen.шахтуСразу = true));
       ClientPlayNetworking.registerGlobalReceiver(WheelShow.TYPE, (payload, context) -> context.client().execute(() -> {
          if (context.client().gui.screen() == null) {
             context.client().setScreenAndShow(new WheelScreen(payload));
          }
       }));
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
-         boolean можно = SkillsScreen.можноОткрыть(client);
-         while (openSkills.consumeClick()) {
-            if (можно && client.gui.screen() == null) {
-               client.setScreenAndShow(new SkillsScreen());
-            }
-         }
-         if (SkillsScreen.шахтуСразу && client.player != null) {
-            if (client.gui.screen() == null) {
-               client.setScreenAndShow(new SkillsScreen());
-            } else if (client.gui.screen() instanceof SkillsScreen главный) {
-               главный.шахтуЕслиМожно();
-            }
-         }
          boolean колесоМожно = WheelScreen.можноОткрыть(client);
          while (openWheel.consumeClick()) {
             if (колесоМожно && client.gui.screen() == null && client.player != null) {
