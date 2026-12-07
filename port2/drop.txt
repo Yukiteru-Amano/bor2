@@ -1,6 +1,4 @@
 client/okno/
-client/skills/
-client/wheel/
 client/mixin/ParticleLightFromWindow.java
 client/BoxRenderer.java
 client/PlacedRenderer.java
