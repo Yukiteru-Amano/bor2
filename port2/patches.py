@@ -362,11 +362,12 @@ def gui_fix(rel):
     s = re.sub(r'public boolean mouseDragged\(double (\w+), double (\w+), int (\w+), double (\w+), double (\w+)\) \{',
                r'public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double \4, double \5) {\n      double \1 = event.x();\n      double \2 = event.y();\n      int \3 = event.button();', s)
     s = re.sub(r'public boolean keyPressed\(int (\w+), int (\w+), int (\w+)\) \{',
-               r'public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {\n      int \1 = event.key();\n      int \2 = event.scancode();\n      int \3 = event.modifiers();', s)
+               r'public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {\n      int \1 = event.key();\n      int \2 = event.keycode();\n      int \3 = event.modifiers();', s)
     s = re.sub(r'public boolean keyReleased\(int (\w+), int (\w+), int (\w+)\) \{',
-               r'public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {\n      int \1 = event.key();\n      int \2 = event.scancode();\n      int \3 = event.modifiers();', s)
+               r'public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {\n      int \1 = event.key();\n      int \2 = event.keycode();\n      int \3 = event.modifiers();', s)
     s = re.sub(r'public boolean charTyped\(char (\w+), int (\w+)\) \{',
                r'public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {\n      char \1 = (char)event.codepoint();\n      int \2 = 0;', s)
+    s = re.sub(r'\b(this|super)\.renderBackground\(', r'\1.extractBackground(', s)
     s = re.sub(r'super\.keyPressed\([^;]*\);', 'super.keyPressed(event);', s)
     s = re.sub(r'super\.keyReleased\([^;]*\);', 'super.keyReleased(event);', s)
     s = re.sub(r'super\.mouseClicked\([^;]*\);', 'super.mouseClicked(event, doubleClick);', s)
