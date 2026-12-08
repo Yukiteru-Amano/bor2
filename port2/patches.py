@@ -382,6 +382,26 @@ def gui_fix(rel):
             s = re.sub(r'(package [\w.]+;\n)', r'\1\nimport ' + imp + ';', s, count=1)
     wr(p, s)
 
+def run4():
+    """Экран навыков (K): общие правки + кисть для четырёхугольников."""
+    import glob
+    base = JV + 'client/skills/'
+    for f in sorted(glob.glob(base + '*.java')):
+        rel = 'client/skills/' + os.path.basename(f)
+        if rel.endswith('/SkillArt.java'):
+            continue
+        s = rd(f)
+        # матрицы 4x4 из позиции GUI -> кисть
+        s = re.sub(r'(?:Matrix4f|var) (\w+) = (?:g\.)?pose(?:\(\))?\.last\(\)\.pose\(\);', r'Matrix4f \1 = Кисть.база(g);', s)
+        # квады из SkillArt теперь принимают g первым аргументом
+        s = re.sub(r'SkillArt\.(квад|квадУмножить)\(', r'SkillArt.\1(g, ', s)
+        wr(f, s)
+        gui_fix(rel)
+        s = rd(f)
+        if 'Matrix4f' in s and 'import org.joml.Matrix4f;' not in s:
+            s = re.sub(r'^(import [^\n]*;)', r'\1 import org.joml.Matrix4f;', s, count=1, flags=re.M)
+            wr(f, s)
+
 def run3():
     gui_fix('client/wheel/WheelScreen.java')
     w = 'client/wheel/WheelScreen.java'
@@ -421,9 +441,6 @@ def run3():
    }
 
 \1""")
-    # диагностика клика по колесу
-    redit(w, r'(      int кнопкаМыши = event\.button\(\);\n)(      if \(!this\.уходит && this\.выбранВ < 0L && this\.сменаВ < 0L\) \{\n         if \(кнопкаМыши == 1\))',
-          '\\1      org.slf4j.LoggerFactory.getLogger("mcfriend-wheel").info("КОЛЕСО клик: x={} y={} кнопка={} уходит={} выбранВ={} сменаВ={} кнопок={} над={}", мышьX, мышьY, кнопкаМыши, this.уходит, this.выбранВ, this.сменаВ, this.кнопки.size(), this.кнопки.stream().filter(кк -> this.под(кк, мышьX, мышьY)).count());\n\\2')
     # номера кнопок мыши в 26.x другие: берём константы игры
     edit(w, 'if (кнопкаМыши == 1) {', 'if (кнопкаМыши == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {')
     edit(w, '} else if (кнопкаМыши != 0) {', '} else if (кнопкаМыши != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {')
@@ -508,6 +525,7 @@ def run():
 
     run2()
     run3()
+    run4()
     for w_ in WARN:
         print('ПАТЧ:', w_)
     print('патчей с предупреждениями:', len(WARN))

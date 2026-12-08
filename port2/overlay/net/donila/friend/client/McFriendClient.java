@@ -9,7 +9,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.donila.friend.McFriend;
+import net.donila.friend.client.skills.SkillsScreen;
 import net.donila.friend.client.wheel.WheelScreen;
+import net.donila.friend.skills.MineProgress;
+import net.donila.friend.skills.ОкноШахты;
 import net.donila.friend.wheel.WheelAsk;
 import net.donila.friend.wheel.WheelShow;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -27,12 +30,36 @@ import net.donila.friend.face.Peepers;
 @Environment(EnvType.CLIENT)
 public class McFriendClient implements ClientModInitializer {
    private static KeyMapping openWheel;
+   private static KeyMapping openSkills;
 
    @Override
    public void onInitializeClient() {
       KeyMapping.Category категория = new KeyMapping.Category(McFriend.id("main"));
       openWheel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.wheel", InputConstants.Type.KEYBOARD, 82, категория));
       WheelScreen.клавиша = openWheel;
+      openSkills = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.skills", InputConstants.Type.KEYBOARD, 75, категория));
+      SkillsScreen.клавиша = openSkills;
+      ClientPlayNetworking.registerGlobalReceiver(ОкноШахты.TYPE, (payload, context) -> context.client().execute(() -> SkillsScreen.шахтуСразу = true));
+      ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         boolean можно = SkillsScreen.можноОткрыть(client);
+         while (openSkills.consumeClick()) {
+            if (можно && client.gui.screen() == null) {
+               client.setScreenAndShow(new SkillsScreen());
+            }
+         }
+
+         if (client.gui.screen() == null && client.player != null) {
+            MineProgress.вИгре();
+         }
+
+         if (SkillsScreen.шахтуСразу && client.player != null) {
+            if (client.gui.screen() == null) {
+               client.setScreenAndShow(new SkillsScreen());
+            } else if (client.gui.screen() instanceof SkillsScreen главный) {
+               главный.шахтуЕслиМожно();
+            }
+         }
+      });
       ClientPlayNetworking.registerGlobalReceiver(WheelShow.TYPE, (payload, context) -> context.client().execute(() -> {
          if (context.client().gui.screen() == null) {
             context.client().setScreenAndShow(new WheelScreen(payload));
