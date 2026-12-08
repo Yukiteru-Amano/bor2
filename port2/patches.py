@@ -421,6 +421,9 @@ def run3():
    }
 
 \1""")
+    # диагностика клика по колесу
+    redit(w, r'(      int кнопкаМыши = event\.button\(\);\n)(      if \(!this\.уходит && this\.выбранВ < 0L && this\.сменаВ < 0L\) \{\n         if \(кнопкаМыши == 1\))',
+          '\\1      org.slf4j.LoggerFactory.getLogger("mcfriend-wheel").info("КОЛЕСО клик: x={} y={} кнопка={} уходит={} выбранВ={} сменаВ={} кнопок={} над={}", мышьX, мышьY, кнопкаМыши, this.уходит, this.выбранВ, this.сменаВ, this.кнопки.size(), this.кнопки.stream().filter(кк -> this.под(кк, мышьX, мышьY)).count());\n\\2')
     # подписи
     redit(w, r'private void рисоватьЛинии\(GuiGraphicsExtractor g\)', 'private void рисоватьЛинии(GuiGraphicsExtractor g)', must=False)
     # клавиша
