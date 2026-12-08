@@ -333,8 +333,8 @@ def gui_fix(rel):
             op = m.end() - 1
             cl = find_close(s, op)
             args = split_args(s[op + 1:cl])
-            if len(args) == 3:
-                res += s[pos:op + 1] + args[0].strip() + ', ' + args[1].strip() + ')'
+            if len(args) in (2, 3):
+                res += s[pos:op + 1] + '(float)(' + args[0].strip() + '), (float)(' + args[1].strip() + '))'
             else:
                 res += s[pos:cl + 1]
             pos = cl + 1
@@ -376,7 +376,9 @@ def gui_fix(rel):
     s = re.sub(r'(\w+)\.matches\(\s*keyCode\s*,\s*scanCode\s*\)', r'\1.matches(event)', s)
     # звуки: SoundEvents.X -> .value()
     s = s.replace('SoundEvents.CAT_PURREOW', 'SoundEvents.CAT_PURREOW_BABY').replace('SoundEvents.CHICKEN_AMBIENT', 'SoundEvents.CHICKEN_AMBIENT_BABY')
-    s = re.sub(r'\bSoundEvents\.([A-Z_0-9]+)\b(?!\.)', r'SoundEvents.\1.value()', s)
+    from soundholders import HOLDERS
+    s = re.sub(r'\bSoundEvents\.([A-Z_0-9]+)\.value\(\)', r'SoundEvents.\1', s)
+    s = re.sub(r'\bSoundEvents\.([A-Z_0-9]+)\b(?!\.)', lambda m: 'SoundEvents.%s.value()' % m.group(1) if m.group(1) in HOLDERS else m.group(0), s)
     for imp in ('net.minecraft.client.renderer.RenderPipelines',):
         if 'import ' + imp + ';' not in s:
             s = re.sub(r'(package [\w.]+;\n)', r'\1\nimport ' + imp + ';', s, count=1)
@@ -392,7 +394,7 @@ def run4():
             continue
         s = rd(f)
         # матрицы 4x4 из позиции GUI -> кисть
-        s = re.sub(r'(?:Matrix4f|var) (\w+) = (?:g\.)?pose(?:\(\))?\.last\(\)\.pose\(\);', r'Matrix4f \1 = Кисть.база(g);', s)
+        s = re.sub(r'(?:Matrix4f|var) (\w+) = (?:g\.)?pose(?:\(\))?\.last\(\)\.pose\(\);', r'Matrix4f \1 = Brush.база(g);', s)
         # квады из SkillArt теперь принимают g первым аргументом
         s = re.sub(r'SkillArt\.(квад|квадУмножить)\(', r'SkillArt.\1(g, ', s)
         wr(f, s)
@@ -401,6 +403,8 @@ def run4():
         if 'Matrix4f' in s and 'import org.joml.Matrix4f;' not in s:
             s = re.sub(r'^(import [^\n]*;)', r'\1 import org.joml.Matrix4f;', s, count=1, flags=re.M)
             wr(f, s)
+    import patches_k
+    patches_k.run(JV, WARN)
 
 def run3():
     gui_fix('client/wheel/WheelScreen.java')

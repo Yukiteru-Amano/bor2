@@ -135,7 +135,7 @@ final class SkillArt implements AutoCloseable {
    private static void квад(GuiGraphicsExtractor g, Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1, float r, float gg, float b, float a, int смесь) {
       float пx = (x1 - x0) * т.поле();
       float пy = (y1 - y0) * т.поле();
-      Кисть.квад(g, м, т.id(), т.гладко(), x0 - пx, y0 - пy, x1 + пx, y1 + пy, r, gg, b, a, смесь);
+      Brush.квад(g, м, т.id(), т.гладко(), x0 - пx, y0 - пy, x1 + пx, y1 + пy, r, gg, b, a, смесь);
    }
 
    static SkillArt.Картинка тусклее(SkillArt.Картинка к, double k, double серость) {
