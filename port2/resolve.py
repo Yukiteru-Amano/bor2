@@ -4,7 +4,7 @@ import json, os, re, sys, urllib.request
 def get(u):
     return urllib.request.urlopen(u, timeout=40).read().decode('utf-8')
 
-want = os.environ.get('MC', '').strip()
+want = os.environ.get('MC', '').strip() or '26.3'  # версия, на которой играем; новейшая (26.4) ломает Loom
 games = json.loads(get('https://meta.fabricmc.net/v2/versions/game'))
 mc = want or next(g['version'] for g in games if g['stable'])
 loader = next(l['version'] for l in json.loads(get('https://meta.fabricmc.net/v2/versions/loader')) if l['stable'])
