@@ -264,6 +264,11 @@ def process_file(path, rel, warn):
     s = re.sub(r'^[ \t]*private TextureTarget \w+;[ \t]*\n', '', s, flags=re.M)
     # ---- по файлам ----
     if base == 'SkillsScreen.java':
+        # положение мыши: берём пересчёт самой игры (xpos() в 26.x даёт другие единицы)
+        s = s.replace('double px = this.minecraft.mouseHandler.xpos() * окно.getWidth() / Math.max(1, окно.getScreenWidth());',
+                      'double px = this.minecraft.mouseHandler.getScaledXPos(окно) * окно.getGuiScale();')
+        s = s.replace('double py = this.minecraft.mouseHandler.ypos() * окно.getHeight() / Math.max(1, окно.getScreenHeight());',
+                      'double py = this.minecraft.mouseHandler.getScaledYPos(окно) * окно.getGuiScale();')
         m = re.search(r'if \(!\(q >= 1\.0\) && this\.minecraft\.level != null\) \{', s)
         if m:
             op = s.index('{', m.end() - 1)
