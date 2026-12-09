@@ -239,6 +239,27 @@ def process_file(path, rel, warn):
     s = re.sub(r'super\.resize\(\w+, (\w+), (\w+)\);', r'super.resize(\1, \2);', s)
     s = re.sub(r'super\.mouseDragged\([^,]+,[^,]+,[^,]+,\s*([^,]+),\s*([^)]+)\)', r'super.mouseDragged(event, \1, \2)', s)
     s = re.sub(r'^[ \t]*this\.extractBackground\([^;]*\);[ \t]*\n', '', s, flags=re.M)
+    # кнопки мыши: номера в 26.x другие
+    s = re.sub(r'\bкнопка == 0\b', 'кнопка == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT', s)
+    s = re.sub(r'\bкнопка == 1\b', 'кнопка == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT', s)
+    # цвет текста: без альфы текст в 26.x невидим
+    from fixes import rewrite_calls
+
+    def текст(args):
+        if len(args) >= 5 and args[0].strip() == 'this.font':
+            a = [x.strip() for x in args]
+            a[4] = 'Brush.цвет(' + a[4] + ')'
+            return '.text(' + ', '.join(a) + ')'
+        return None
+
+    def текст_центр(args):
+        if len(args) >= 5 and args[0].strip() == 'this.font':
+            a = [x.strip() for x in args]
+            a[4] = 'Brush.цвет(' + a[4] + ')'
+            return '.centeredText(' + ', '.join(a) + ')'
+        return None
+    s = rewrite_calls(s, 'text', текст)
+    s = rewrite_calls(s, 'centeredText', текст_центр)
     # поля старых буферов
     s = re.sub(r'^[ \t]*private TextureTarget \w+;[ \t]*\n', '', s, flags=re.M)
     # ---- по файлам ----

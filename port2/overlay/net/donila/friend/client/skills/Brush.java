@@ -37,6 +37,11 @@ public final class Brush {
    /** Текущий кадр GUI: выставляется в начале отрисовки каждого экрана навыков. */
    public static GuiGraphicsExtractor тек;
 
+   /** Как в старых версиях: цвет без альфы считается непрозрачным. */
+   public static int цвет(int c) {
+      return (c & 0xFC000000) == 0 ? c | 0xFF000000 : c;
+   }
+
    public static Matrix4f база() {
       return база(тек);
    }
