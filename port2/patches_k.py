@@ -238,6 +238,7 @@ def process_file(path, rel, warn):
     s = re.sub(r'this\.родитель\.resize\(\w+, (\w+), (\w+)\);', r'this.родитель.resize(\1, \2);', s)
     s = re.sub(r'super\.resize\(\w+, (\w+), (\w+)\);', r'super.resize(\1, \2);', s)
     s = re.sub(r'super\.mouseDragged\([^,]+,[^,]+,[^,]+,\s*([^,]+),\s*([^)]+)\)', r'super.mouseDragged(event, \1, \2)', s)
+    s = re.sub(r'^[ \t]*this\.extractBackground\([^;]*\);[ \t]*\n', '', s, flags=re.M)
     # поля старых буферов
     s = re.sub(r'^[ \t]*private TextureTarget \w+;[ \t]*\n', '', s, flags=re.M)
     # ---- по файлам ----
@@ -252,7 +253,7 @@ def process_file(path, rel, warn):
             if m2:
                 op2 = e1 + 1 + m2.end() - 1
                 end = block_end(s, op2)
-            s = s[:m.start()] + 'if (q < 1.0 && this.minecraft.level != null) {\n         super.extractBackground(g, mouseX, mouseY, partialTick);\n      }' + s[end + 1:]
+            s = s[:m.start()] + 'super.extractBackground(g, mouseX, mouseY, partialTick);' + s[end + 1:]
         else:
             warn.append('SkillsScreen: не найден блок фона')
         s = replace_method(s, r'private void боря\(GuiGraphicsExtractor g, SkillsScreen\.Раскладка L, double рост\) \{', BORYA_METHOD, warn, 'SkillsScreen.боря')
