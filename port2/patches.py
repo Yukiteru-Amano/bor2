@@ -394,9 +394,8 @@ def run4():
             continue
         s = rd(f)
         # матрицы 4x4 из позиции GUI -> кисть
-        s = re.sub(r'(?:Matrix4f|var) (\w+) = (?:g\.)?pose(?:\(\))?\.last\(\)\.pose\(\);', r'Matrix4f \1 = Brush.база(g);', s)
+        s = re.sub(r'(?:Matrix4f|var) (\w+) = (?:g\.)?pose(?:\(\))?\.last\(\)\.pose\(\);', r'Matrix4f \1 = Brush.база();', s)
         # квады из SkillArt теперь принимают g первым аргументом
-        s = re.sub(r'SkillArt\.(квад|квадУмножить)\(', r'SkillArt.\1(g, ', s)
         wr(f, s)
         gui_fix(rel)
         s = rd(f)

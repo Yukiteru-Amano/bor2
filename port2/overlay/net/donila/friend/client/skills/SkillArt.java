@@ -124,18 +124,18 @@ final class SkillArt implements AutoCloseable {
       дт.upload();
    }
 
-   static void квад(GuiGraphicsExtractor g, Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1, float r, float gg, float b, float a, boolean сложить) {
-      квад(g, м, т, x0, y0, x1, y1, r, gg, b, a, сложить ? 1 : 0);
+   static void квад(Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1, float r, float gg, float b, float a, boolean сложить) {
+      квад(м, т, x0, y0, x1, y1, r, gg, b, a, сложить ? 1 : 0);
    }
 
-   static void квадУмножить(GuiGraphicsExtractor g, Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1) {
-      квад(g, м, т, x0, y0, x1, y1, 1.0F, 1.0F, 1.0F, 1.0F, 2);
+   static void квадУмножить(Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1) {
+      квад(м, т, x0, y0, x1, y1, 1.0F, 1.0F, 1.0F, 1.0F, 2);
    }
 
-   private static void квад(GuiGraphicsExtractor g, Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1, float r, float gg, float b, float a, int смесь) {
+   private static void квад(Matrix4f м, SkillArt.Текстура т, float x0, float y0, float x1, float y1, float r, float gg, float b, float a, int смесь) {
       float пx = (x1 - x0) * т.поле();
       float пy = (y1 - y0) * т.поле();
-      Brush.квад(g, м, т.id(), т.гладко(), x0 - пx, y0 - пy, x1 + пx, y1 + пy, r, gg, b, a, смесь);
+      Brush.квад(Brush.тек, м, т.id(), т.гладко(), x0 - пx, y0 - пy, x1 + пx, y1 + пy, r, gg, b, a, смесь);
    }
 
    static SkillArt.Картинка тусклее(SkillArt.Картинка к, double k, double серость) {

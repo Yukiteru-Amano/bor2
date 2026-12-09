@@ -64,14 +64,16 @@ def fix_pose_params(s):
             continue
         i = idx[0]
         has_g = any(re.search(r'GuiGraphicsExtractor g$', p.strip()) for p in params)
-        if has_g:
+        clash = any(re.search(r'\b(float|double|int) g$', p.strip()) for p in params)
+        if has_g or clash:
             del params[i]
             mode = 'drop'
         else:
             params[i] = 'GuiGraphicsExtractor g'
             mode = 'repl'
         changed[name] = (i, mode)
-        out += s[pos:m.start()] + name + '(' + ', '.join(params) + ')' + m.group(3) + '{\n      org.joml.Matrix3x2fStack pose = g.pose();'
+        src = 'g.pose()' if not clash else 'Brush.тек.pose()'
+        out += s[pos:m.start()] + name + '(' + ', '.join(params) + ')' + m.group(3) + '{\n      org.joml.Matrix3x2fStack pose = ' + src + ';'
         pos = m.end()
     out += s[pos:]
     s = out
@@ -90,7 +92,9 @@ def fix_pose_params(s):
                 res += s[pos:]
                 break
             args = split_args(s[op + 1:cl])
-            if any(a.strip().startswith('GuiGraphicsExtractor ') for a in args) or len(args) <= i:
+            prefix = s[max(0, m.start() - 40):m.start()]
+            is_decl = re.search(r'\b(?!return\b|new\b|else\b|case\b)\w+(?:<[^<>]*>)?(?:\[\])?\s+$', prefix) is not None
+            if is_decl or any(a.strip().startswith('GuiGraphicsExtractor ') for a in args) or len(args) <= i:
                 res += s[pos:cl + 1]
             else:
                 if mode == 'drop':
@@ -224,9 +228,9 @@ def process_file(path, rel, warn):
     s = s.replace('.drawCenteredString(', '.centeredText(')
     s = re.sub(r'\bthis\.minecraft\.screen\b(?!\()', 'this.minecraft.gui.screen()', s)
     s = re.sub(r'TooltipRenderUtil\.renderTooltipBackground\(', 'Brush.подложка(', s)
-    s = re.sub(r'(?:g\.)?\bpose(?:\(\))?\.last\(\)\.pose\(\)', 'Brush.база(g)', s)
+    s = re.sub(r'(?:g\.)?\bpose(?:\(\))?\.last\(\)\.pose\(\)', 'Brush.база()', s)
     s = fix_pose_params(s)
-    s = re.sub(r'(?:g\.)?\bpose(?:\(\))?\.last\(\)\.pose\(\)', 'Brush.база(g)', s)
+    s = re.sub(r'(?:g\.)?\bpose(?:\(\))?\.last\(\)\.pose\(\)', 'Brush.база()', s)
     s = fix_axis(s)
     s = fix_blit(s)
     # resize / mouseDragged
@@ -270,6 +274,7 @@ def process_file(path, rel, warn):
         s = s.replace('String i = с.звукМеча() == null ? "weak" : с.звукМеча();', 'String звукУдара = с.звукМеча() == null ? "weak" : с.звукМеча();')
         s = s.replace('SkillSounds.звук(switch (i) {', 'SkillSounds.звук(switch (звукУдара) {')
     # импорты уничтоженных классов
+    s = re.sub(r'(public void extractRenderState\(GuiGraphicsExtractor g, int \w+, int \w+, float \w+\) \{)', r'\1\n      Brush.тек = g;', s)
     for pat in BRYAN_IMPORTS_DROP:
         s = re.sub(r'^import ' + pat + r';[ \t]*\n?', '', s, flags=re.M)
         s = re.sub(r' import ' + pat + r';', '', s)

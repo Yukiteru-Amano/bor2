@@ -34,6 +34,13 @@ public final class Brush {
    private static RenderPipeline прямой;
    private static RenderPipeline экран;
 
+   /** Текущий кадр GUI: выставляется в начале отрисовки каждого экрана навыков. */
+   public static GuiGraphicsExtractor тек;
+
+   public static Matrix4f база() {
+      return база(тек);
+   }
+
    private Brush() {
    }
 
