@@ -256,6 +256,7 @@ def process_file(path, rel, warn):
             s = s[:m.start()] + 'super.extractBackground(g, mouseX, mouseY, partialTick);' + s[end + 1:]
         else:
             warn.append('SkillsScreen: не найден блок фона')
+        s = s.replace('this.боря.eyes().кукла(this.кукла);', 'this.боря.setId(-1337);\n            this.боря.eyes().кукла(this.кукла);')
         s = replace_method(s, r'private void боря\(GuiGraphicsExtractor g, SkillsScreen\.Раскладка L, double рост\) \{', BORYA_METHOD, warn, 'SkillsScreen.боря')
         s = re.sub(r'^[ \t]*if \(this\.слой != null\) \{\s*this\.слой\.destroyBuffers\(\);\s*this\.слой = null;\s*\}\s*\n', '', s, flags=re.M)
         s = re.sub(r'^[ \t]*if \(this\.резкий != null\) \{\s*this\.резкий\.destroyBuffers\(\);\s*this\.резкий = null;\s*\}\s*\n', '', s, flags=re.M)
