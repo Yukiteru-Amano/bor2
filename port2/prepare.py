@@ -100,6 +100,9 @@ ov = 'overlay'
 for root, _, files in os.walk(ov):
     for f in files:
         full = os.path.join(root, f)
+        if '╨' in f or '╤' in f:
+            print('overlay: пропущен файл с испорченным именем:', f)  # остаток старой загрузки
+            continue
         rel = os.path.relpath(full, ov)
         base = rs if rel.startswith('resources' + os.sep) else jv
         if rel.startswith('resources' + os.sep):
