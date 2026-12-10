@@ -330,6 +330,12 @@ def process_file(path, rel, warn):
         short = need.split('.')[-1]
         if re.search(r'\b' + short + r'\b', s) and ('import ' + need + ';') not in s:
             s = re.sub(r'^(package [^;]+;)', r'\1\nimport ' + need + ';', s, count=1, flags=re.M)
+    if base == 'BranchScreen.java':
+        # тёмные проходы-тени и прозрачные копии нельзя нарисовать цветом: в 26.x цвет предмета не задать, и тень выходила вторым предметом
+        s, n = re.subn(r'(private void предмет\(GuiGraphicsExtractor g, ItemStack s, [^)]*float a\) \{\n)',
+                       r'\1      if (a <= 0.02F || (r == 0.0F && gg == 0.0F && b == 0.0F)) {\n         return;\n      }\n\n', s, count=1)
+        if n != 1:
+            warn.append('BranchScreen.предмет: тень не отключена')
     open(path, 'w', encoding='utf-8').write(s)
 
 
