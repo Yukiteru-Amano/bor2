@@ -24,6 +24,10 @@ public class WalkerRenderer extends HumanoidMobRenderer<WalkerEntity, FacedState
    protected WalkerRenderer(Context context, Identifier skin) {
       super(context, new HumanoidModel<FacedState>(context.bakeLayer(ModelLayers.PLAYER_SLIM)), 0.5F);
       this.skin = skin;
+      net.minecraft.client.renderer.entity.ArmorModelSet<HumanoidModel<FacedState>> броня = net.minecraft.client.renderer.entity.ArmorModelSet.bake(
+         ModelLayers.PLAYER_SLIM_ARMOR, context.getModelSet(), part -> new HumanoidModel<FacedState>(part));
+      this.addLayer(new net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<FacedState, HumanoidModel<FacedState>, HumanoidModel<FacedState>>(
+         this, броня, context.getEquipmentRenderer()));
       this.addLayer(new FaceLayer<>(this));
       org.slf4j.LoggerFactory.getLogger("mcfriend-render").info("РЕНДЕР[17] создан {} со скином {}", this.getClass().getSimpleName(), skin);
    }
