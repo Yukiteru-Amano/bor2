@@ -182,7 +182,9 @@ SPRITE = '''   private static void спрайт(GuiGraphicsExtractor g, Identifi
    }
 '''
 
-BORYA_METHOD = '''   private void боря(GuiGraphicsExtractor g, SkillsScreen.Раскладка L, double рост) {
+BORYA_METHOD = '''   private boolean борьяЛог = false;
+
+   private void боря(GuiGraphicsExtractor g, SkillsScreen.Раскладка L, double рост) {
       BoryaEntity боря = this.свойБоря();
       if (боря != null && !(L.K() * рост * this.s < 0.05)) {
          float K = (float)L.K();
@@ -190,6 +192,22 @@ BORYA_METHOD = '''   private void боря(GuiGraphicsExtractor g, SkillsScreen.
          int x1 = (int)((L.cx() + 13.0F * K) * this.f);
          int y0 = (int)((L.footY() - 37.0F * K) * this.f);
          int y1 = (int)((L.footY() + 3.0F * K) * this.f);
+         if (!(x1 > x0) || !(y1 > y0) || x1 - x0 > 4000 || y1 - y0 > 4000) {
+            if (!this.борьяЛог) {
+               this.борьяЛог = true;
+               org.slf4j.LoggerFactory.getLogger("mcfriend-port").warn("ПОРТ: предпросмотр Бори пропущен, рамка {} {} {} {} (K={}, f={})", x0, y0, x1, y1, K, this.f);
+            }
+            return;
+         }
+         net.minecraft.client.gui.navigation.ScreenRectangle рамка = new net.minecraft.client.gui.navigation.ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+         net.minecraft.client.gui.navigation.ScreenRectangle ножницы = g.scissorStack.peek();
+         if (ножницы != null && ножницы.intersection(рамка) == null) {
+            return;
+         }
+         if (!this.борьяЛог) {
+            this.борьяЛог = true;
+            org.slf4j.LoggerFactory.getLogger("mcfriend-port").info("ПОРТ: предпросмотр Бори, рамка {} {} {} {}, ножницы {}, f={}", x0, y0, x1, y1, ножницы, this.f);
+         }
          net.minecraft.client.renderer.entity.state.EntityRenderState состояние = this.minecraft.getEntityRenderDispatcher().extractEntity(боря, 1.0F);
          состояние.lightCoords = 15728880;
          состояние.shadowPieces.clear();
