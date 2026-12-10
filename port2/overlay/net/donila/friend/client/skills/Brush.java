@@ -38,6 +38,10 @@ public final class Brush {
    public static GuiGraphicsExtractor тек;
 
    /** Как в старых версиях: цвет без альфы считается непрозрачным. */
+   public static double гс(com.mojang.blaze3d.platform.Window w) {
+      return (double)w.getGuiScale();
+   }
+
    public static int цвет(int c) {
       return (c & 0xFC000000) == 0 ? c | 0xFF000000 : c;
    }

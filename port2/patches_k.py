@@ -241,6 +241,7 @@ def process_file(path, rel, warn):
     s = open(path, encoding='utf-8').read()
     # ---- общее ----
     s = s.replace('Кисть.', 'Brush.')
+    s = re.sub(r'((?:this\.)?(?:minecraft\.getWindow\(\)|окно))\.getGuiScale\(\)', r'Brush.гс(\1)', s)
     s = re.sub(r'\.getLocation\(\)', '.location()', s) if base == 'SkillSounds.java' else s
     s = s.replace('g.drawManaged(', 'Brush.run(')
     s = s.replace('.drawCenteredString(', '.centeredText(')
