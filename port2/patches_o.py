@@ -140,6 +140,22 @@ def run(JV, WARN):
     os.makedirs(d, exist_ok=True)
     for name, text in (('ОкноБориКлиент.java', KLIENT), ('КамераБори.java', KAMERA), ('МирКопия.java', MIR), ('СуществаВОкне.java', SUSH)):
         open(d + name, 'w', encoding='utf-8').write(text)
+    # пустые слоты инструментов: в 26.x эти картинки лежат в атласе GUI
+    mp = JV + 'entity/МешокБори.java'
+    if os.path.exists(mp):
+        t = open(mp, encoding='utf-8').read()
+        t = re.sub(r'(?:ResourceLocation|Identifier)\.withDefaultNamespace\("item/empty_slot_(\w+)"\)', r'Identifier.withDefaultNamespace("container/slot/\1")', t)
+        t = re.sub(r'(?:ResourceLocation|Identifier)\.withDefaultNamespace\("item/empty_armor_slot_shield"\)', 'net.minecraft.world.inventory.InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD', t)
+        t = t.replace('McFriend.id("item/empty_slot_', 'McFriend.id("item/empty_slot_')
+        if 'import net.minecraft.resources.Identifier;' not in t:
+            t = re.sub(r'^(package [^;]+;)', r'\1\nimport net.minecraft.resources.Identifier;', t, count=1, flags=re.M)
+        open(mp, 'w', encoding='utf-8').write(t)
+    import shutil
+    ра = 'src/main/resources/assets/mcfriend/textures/'
+    os.makedirs(ра + 'gui/sprites/item', exist_ok=True)
+    for имя in ('empty_slot_bow', 'empty_slot_arrows', 'empty_slot_blocks'):
+        if os.path.exists(ра + 'item/' + имя + '.png'):
+            shutil.copy(ра + 'item/' + имя + '.png', ра + 'gui/sprites/item/' + имя + '.png')
     p = d + 'ОкноБориScreen.java'
     if not os.path.exists(p):
         WARN.append('нет ОкноБориScreen.java')
