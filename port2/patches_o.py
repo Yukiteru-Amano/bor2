@@ -169,6 +169,9 @@ def run(JV, WARN):
     rep('g.renderOutline(', 'g.outline(')
     rep('this.minecraft.getTimer().getGameTimeDeltaPartialTick(false)', 'this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)')
     rep('InventoryScreen.renderEntityInInventoryFollowsMouse(', 'InventoryScreen.extractEntityInInventoryFollowsMouse(')
+    s = s.replace('игра.screen instanceof', 'игра.gui.screen() instanceof')
+    s = s.replace('g.setTooltipForNextFrame(над, mouseX, mouseY)', 'g.setTooltipForNextFrame(this.font, над, mouseX, mouseY)')
+    s = s.replace('super.mouseDragged(mouseX, mouseY, кнопка, dx, dy)', 'super.mouseDragged(event, dx, dy)')
     # клавиши
     s = re.sub(r'ОкноБориКлиент\.клавиша\.matches\(\w+, \w+\)', 'ОкноБориКлиент.клавиша.matches(event)', s)
     s = re.sub(r'this\.minecraft\.options\.keyInventory\.matches\(\w+, \w+\)', 'this.minecraft.options.keyInventory.matches(event)', s)
