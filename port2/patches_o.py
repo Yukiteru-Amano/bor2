@@ -222,3 +222,18 @@ def final(WARN):
             json.dump(d, open(lp, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
         else:
             WARN.append('нет ' + lp)
+
+
+def bed(WARN):
+    """Сон: Боря бросал сон, если путь кончался в 3 блоках от кровати (лечь можно было только с 2)."""
+    p = 'src/main/java/net/donila/friend/task/Sleep.java'
+    if not os.path.exists(p):
+        WARN.append('нет Sleep.java')
+        return
+    t = open(p, encoding='utf-8').read()
+    a = 'return Math.sqrt(dx * dx + dz * dz) <= 2.0 && Math.abs(who.getY() - к.y) <= 1.5;'
+    if a not in t:
+        WARN.append('Sleep: не найдено условие близко()')
+        return
+    t = t.replace(a, 'return Math.sqrt(dx * dx + dz * dz) <= 3.2 && Math.abs(who.getY() - к.y) <= 2.0;')
+    open(p, 'w', encoding='utf-8').write(t)
