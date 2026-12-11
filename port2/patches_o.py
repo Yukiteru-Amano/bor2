@@ -1,0 +1,182 @@
+# Окно Бори (H), этап A: экран, рамка, панели, кукла Бори. Мир в рамке (КамераБори) пока заглушка.
+import os
+import re
+from patches_k import replace_method, fix_blit
+
+KLIENT = '''package net.donila.friend.client.okno;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.donila.friend.client.McFriendClient;
+import net.donila.friend.okno.ОкноБори;
+import net.donila.friend.okno.ОкноБориОткрыть;
+import net.donila.friend.okno.ОкноБориСостояние;
+import net.donila.friend.okno.ОкноБориСущества;
+import net.donila.friend.okno.ОкноБориМир;
+import net.donila.friend.okno.ОкноБориФигура;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.MenuScreens;
+
+@Environment(EnvType.CLIENT)
+public final class ОкноБориКлиент {
+   static KeyMapping клавиша;
+   static boolean зажатаБыла;
+
+   private ОкноБориКлиент() {
+   }
+
+   static boolean зажата(Minecraft игра) {
+      return клавиша != null && клавиша.isDown();
+   }
+
+   public static void register() {
+      MenuScreens.register(ОкноБори.ТИП, ОкноБориScreen::new);
+      клавиша = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.borya_window", InputConstants.Type.KEYBOARD, 72, McFriendClient.КАТЕГОРИЯ));
+      ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         boolean было = зажатаБыла;
+         зажатаБыла = зажата(client);
+         boolean щёлкнули = false;
+
+         while (клавиша.consumeClick()) {
+            щёлкнули = true;
+         }
+
+         if (щёлкнули && !было && client.gui.screen() == null && client.player != null) {
+            ClientPlayNetworking.send(new ОкноБориОткрыть());
+         }
+      });
+      ClientPlayNetworking.registerGlobalReceiver(
+         ОкноБориСостояние.TYPE, (состояние, context) -> context.client().execute(() -> ОкноБориScreen.состояние = состояние)
+      );
+      ClientPlayNetworking.registerGlobalReceiver(ОкноБориФигура.TYPE, (фигура, context) -> context.client().execute(() -> ОкноБориScreen.фигура(фигура)));
+      ClientPlayNetworking.registerGlobalReceiver(ОкноБориМир.TYPE, (мир, context) -> context.client().execute(() -> МирКопия.принять(мир)));
+      ClientPlayNetworking.registerGlobalReceiver(ОкноБориСущества.TYPE, (кто, context) -> context.client().execute(() -> СуществаВОкне.принять(кто)));
+   }
+}
+'''
+
+KAMERA = '''package net.donila.friend.client.okno;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.LivingEntity;
+
+// Заглушка: настоящий вид из окна (мир вокруг Бори) переносится на следующем этапе.
+final class КамераБори {
+   private КамераБори() {
+   }
+
+   static boolean можно() {
+      return false;
+   }
+
+   static void взять() {
+   }
+
+   static void тянуть(double поШирине, double поВысоте) {
+   }
+
+   static void отпустить() {
+   }
+
+   static void закрыть() {
+   }
+
+   static void рисовать(GuiGraphicsExtractor g, LivingEntity кого, int x1, int y1, int x2, int y2, float доля) {
+   }
+}
+'''
+
+MIR = '''package net.donila.friend.client.okno;
+
+import net.donila.friend.okno.ОкноБориМир;
+
+// Заглушка: копия мира для окна переносится на следующем этапе.
+final class МирКопия {
+   static final МирКопия ОН = new МирКопия();
+
+   private МирКопия() {
+   }
+
+   static void принять(ОкноБориМир м) {
+   }
+
+   void очистить() {
+   }
+}
+'''
+
+SUSH = '''package net.donila.friend.client.okno;
+
+import net.donila.friend.okno.ОкноБориСущества;
+
+// Заглушка: существа в окне переносятся на следующем этапе.
+final class СуществаВОкне {
+   private СуществаВОкне() {
+   }
+
+   static void принять(ОкноБориСущества пакет) {
+   }
+
+   static void тик() {
+   }
+
+   static void очистить() {
+   }
+}
+'''
+
+ФОН = '''   private void фон(GuiGraphicsExtractor g, int mouseX, int mouseY, float доля, double аф) {
+   }
+'''
+
+
+def run(JV, WARN):
+    d = JV + 'client/okno/'
+    os.makedirs(d, exist_ok=True)
+    for name, text in (('ОкноБориКлиент.java', KLIENT), ('КамераБори.java', KAMERA), ('МирКопия.java', MIR), ('СуществаВОкне.java', SUSH)):
+        open(d + name, 'w', encoding='utf-8').write(text)
+    p = d + 'ОкноБориScreen.java'
+    if not os.path.exists(p):
+        WARN.append('нет ОкноБориScreen.java')
+        return
+    s = open(p, encoding='utf-8').read()
+
+    def rep(old, new, must=True):
+        nonlocal s
+        if old not in s:
+            if must:
+                WARN.append('ОкноБориScreen: не найдено ' + old[:70].replace('\n', ' '))
+            return
+        s = s.replace(old, new)
+
+    # фон: размытие игра рисует сама
+    s = replace_method(s, r'private void фон\(GuiGraphicsExtractor g, int mouseX, int mouseY, float доля, double аф\) \{', ФОН, WARN, 'фон')
+    rep('   private TextureTarget резкий;\n', '')
+    s = re.sub(r'\n      if \(this\.резкий != null\) \{\n         this\.резкий\.destroyBuffers\(\);\n         this\.резкий = null;\n      \}\n', '\n', s)
+    # картинки
+    s = fix_blit(s)
+    s = re.sub(r'g\.blit\(RenderPipelines\.GUI_TEXTURED, РАМКА, ([^;]*?)\)', r'g.blit(RenderPipelines.GUI_TEXTURED, РАМКА, \1)', s)
+    rep('g.blit(x + 4, y + 4, 0, 24, 24, this.minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(СИЛУЭТ[i]));',
+        'g.blitSprite(RenderPipelines.GUI_TEXTURED, СИЛУЭТ[i], x + 4, y + 4, 24, 24);')
+    rep('g.blit(x + 3, y + 3, 0, 16, 16, this.minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(МешокБори.контур(МешокБори.В_ОКНЕ[i])));',
+        'g.blitSprite(RenderPipelines.GUI_TEXTURED, МешокБори.контур(МешокБори.В_ОКНЕ[i]), x + 3, y + 3, 16, 16);')
+    rep('g.renderItemDecorations(this.font, что, 0, 0);', 'g.itemDecorations(this.font, что, 0, 0);')
+    rep('g.renderOutline(', 'g.outline(')
+    rep('this.minecraft.getTimer().getGameTimeDeltaPartialTick(false)', 'this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)')
+    rep('InventoryScreen.renderEntityInInventoryFollowsMouse(', 'InventoryScreen.extractEntityInInventoryFollowsMouse(')
+    # клавиши
+    s = re.sub(r'ОкноБориКлиент\.клавиша\.matches\(\w+, \w+\)', 'ОкноБориКлиент.клавиша.matches(event)', s)
+    s = re.sub(r'this\.minecraft\.options\.keyInventory\.matches\(\w+, \w+\)', 'this.minecraft.options.keyInventory.matches(event)', s)
+    s = s.replace('this.minecraft.screen', 'this.minecraft.gui.screen()')
+    s = re.sub(r'\bкнопка == 0 &&', 'кнопка == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT &&', s)
+    for imp in ('com.mojang.blaze3d.pipeline.RenderTarget', 'com.mojang.blaze3d.pipeline.TextureTarget', 'com.mojang.blaze3d.platform.GlStateManager',
+                'com.mojang.blaze3d.systems.RenderSystem', 'com.mojang.blaze3d.vertex.BufferBuilder', 'com.mojang.blaze3d.vertex.BufferUploader',
+                'com.mojang.blaze3d.vertex.DefaultVertexFormat', 'com.mojang.blaze3d.vertex.PoseStack', 'com.mojang.blaze3d.vertex.Tesselator',
+                'com.mojang.blaze3d.vertex.VertexFormat.Mode', 'net.minecraft.client.renderer.GameRenderer', 'org.joml.Matrix4f'):
+        s = s.replace('import ' + imp + ';\n', '')
+    open(p, 'w', encoding='utf-8').write(s)

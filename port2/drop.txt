@@ -1,4 +1,6 @@
-client/okno/
+client/okno/КамераБори.java
+client/okno/МирКопия.java
+client/okno/СуществаВОкне.java
 client/mixin/ParticleLightFromWindow.java
 client/BoxRenderer.java
 client/PlacedRenderer.java

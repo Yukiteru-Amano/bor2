@@ -31,15 +31,18 @@ import net.donila.friend.face.Peepers;
 public class McFriendClient implements ClientModInitializer {
    private static KeyMapping openWheel;
    private static KeyMapping openSkills;
+   public static KeyMapping.Category КАТЕГОРИЯ;
 
    @Override
    public void onInitializeClient() {
-      org.slf4j.LoggerFactory.getLogger("mcfriend-port").info("ПОРТ: сборка раунда 39 (броня на модели)");
+      org.slf4j.LoggerFactory.getLogger("mcfriend-port").info("ПОРТ: сборка раунда 40 (окно Бори, этап A)");
       KeyMapping.Category категория = new KeyMapping.Category(McFriend.id("main"));
+      КАТЕГОРИЯ = категория;
       openWheel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.wheel", InputConstants.Type.KEYBOARD, 82, категория));
       WheelScreen.клавиша = openWheel;
       openSkills = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.skills", InputConstants.Type.KEYBOARD, 75, категория));
       SkillsScreen.клавиша = openSkills;
+      net.donila.friend.client.okno.ОкноБориКлиент.register();
       ClientPlayNetworking.registerGlobalReceiver(ОкноШахты.TYPE, (payload, context) -> context.client().execute(() -> SkillsScreen.шахтуСразу = true));
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
          boolean можно = SkillsScreen.можноОткрыть(client);

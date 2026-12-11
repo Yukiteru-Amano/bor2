@@ -405,6 +405,12 @@ def run4():
     import patches_k
     patches_k.run(JV, WARN)
 
+def run5():
+    """Окно Бори (H), этап A."""
+    gui_fix('client/okno/ОкноБориScreen.java')
+    import patches_o
+    patches_o.run(JV, WARN)
+
 def run3():
     gui_fix('client/wheel/WheelScreen.java')
     w = 'client/wheel/WheelScreen.java'
@@ -529,6 +535,7 @@ def run():
     run2()
     run3()
     run4()
+    run5()
     for w_ in WARN:
         print('ПАТЧ:', w_)
     print('патчей с предупреждениями:', len(WARN))
