@@ -185,6 +185,8 @@ def run(JV, WARN):
     rep('g.renderOutline(', 'g.outline(')
     rep('this.minecraft.getTimer().getGameTimeDeltaPartialTick(false)', 'this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)')
     rep('InventoryScreen.renderEntityInInventoryFollowsMouse(', 'InventoryScreen.extractEntityInInventoryFollowsMouse(')
+    s = s.replace('            InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, мас, 0.0625F, mouseX, mouseY, кого);',
+                  '            try {\n               кого.getId();\n            } catch (IllegalStateException нетНомера) {\n               кого.setId(-1338);\n            }\n\n            InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, мас, 0.0625F, mouseX, mouseY, кого);')
     s = s.replace('игра.screen instanceof', 'игра.gui.screen() instanceof')
     s = s.replace('g.setTooltipForNextFrame(над, mouseX, mouseY)', 'g.setTooltipForNextFrame(this.font, над, mouseX, mouseY)')
     s = s.replace('super.mouseDragged(mouseX, mouseY, кнопка, dx, dy)', 'super.mouseDragged(event, dx, dy)')
@@ -199,3 +201,24 @@ def run(JV, WARN):
                 'com.mojang.blaze3d.vertex.VertexFormat.Mode', 'net.minecraft.client.renderer.GameRenderer', 'org.joml.Matrix4f'):
         s = s.replace('import ' + imp + ';\n', '')
     open(p, 'w', encoding='utf-8').write(s)
+
+
+def final(WARN):
+    """Участники мода и названия категории клавиш."""
+    import json
+    p = 'src/main/resources/fabric.mod.json'
+    if os.path.exists(p):
+        j = json.load(open(p, encoding='utf-8'))
+        j['authors'] = ['DoNila']
+        j['contributors'] = ['sxphistisated']
+        json.dump(j, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    else:
+        WARN.append('нет fabric.mod.json')
+    for имя, текст in (('ru_ru', 'McFriend: Боря'), ('en_us', 'McFriend: Borya')):
+        lp = 'src/main/resources/assets/mcfriend/lang/' + имя + '.json'
+        if os.path.exists(lp):
+            d = json.load(open(lp, encoding='utf-8'))
+            d['key.category.mcfriend.main'] = текст
+            json.dump(d, open(lp, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        else:
+            WARN.append('нет ' + lp)

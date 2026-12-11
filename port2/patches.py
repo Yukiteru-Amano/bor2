@@ -410,6 +410,7 @@ def run5():
     gui_fix('client/okno/ОкноБориScreen.java')
     import patches_o
     patches_o.run(JV, WARN)
+    patches_o.final(WARN)
 
 def run3():
     gui_fix('client/wheel/WheelScreen.java')
