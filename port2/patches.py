@@ -412,6 +412,7 @@ def run5():
     patches_o.run(JV, WARN)
     patches_o.final(WARN)
     patches_o.bed(WARN)
+    patches_o.mine(WARN)
 
 def run3():
     gui_fix('client/wheel/WheelScreen.java')

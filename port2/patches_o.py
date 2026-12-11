@@ -237,3 +237,105 @@ def bed(WARN):
         return
     t = t.replace(a, 'return Math.sqrt(dx * dx + dz * dz) <= 3.2 && Math.abs(who.getY() - к.y) <= 2.0;')
     open(p, 'w', encoding='utf-8').write(t)
+
+
+НАХОДКИ_MD = """# Приносит из шахты находку
+взгляд радость
+голос радость
+1. Нашёл! Держи. [тебе]
+2. Это лежало в сундуке. Ничьём. [тебе] [взгляд прищур]
+3. Смотри, что было в шахте! [тебе]
+4. Не спрашивай, где взял. [тебе] [взгляд прищур] [голос ворчит]
+5. Там сундук стоял. Одинокий. Теперь не одинокий. [тебе]
+6. Это тебе. Я уже посмотрел. [тебе] [взгляд обычный]
+7. Бери, пока я не передумал! [тебе]
+8. Тебе понравится. Наверное. [тебе] [взгляд вопрос] [голос вопрос]
+9. Нашлось по дороге. [тебе] [взгляд обычный]
+10. Ого, повезло! Держи. [тебе] [взгляд удивление]
+11. В темноте было страшно, зато не зря. [тебе] [взгляд не испугался]
+12. Подарок! [тебе]
+"""
+
+
+def mine(WARN):
+    """Навык шахты «Находки»: с рудой Боря приносит вещи из сундуков шахт (таблица добычи игры)."""
+    # 1) навык больше не «скоро»
+    p = 'src/main/java/net/donila/friend/skills/MineProgress.java'
+    t = open(p, encoding='utf-8').read()
+    a = 'return "\\u043d\\u0430\\u0445\\u043e\\u0434\\u043a\\u0438".equals(id);'
+    if a not in t:
+        WARN.append('MineProgress: нет скоро()')
+    else:
+        open(p, 'w', encoding='utf-8').write(t.replace(a, 'return false;'))
+    # 2) реплика
+    p = 'src/main/java/net/donila/friend/talk/Lines.java'
+    t = open(p, encoding='utf-8').read()
+    import re as _re
+    _m = _re.search(r'public static final (\w+) ШАХТА_ОТДАЛ_РУДУ = McFriend\.id\("mine_ore_give"\);', t)
+    d = _m.group(0) if _m else 'нет'
+    if d not in t or t.count('      ШАХТА_ОТДАЛ_РУДУ,\n') != 2:
+        WARN.append('Lines: не найден ШАХТА_ОТДАЛ_РУДУ')
+    else:
+        t = t.replace(d, d + '\n   public static final ' + _m.group(1) + ' ШАХТА_НАХОДКА = McFriend.id("mine_find_give");')
+        t = t.replace('      ШАХТА_ОТДАЛ_РУДУ,\n', '      ШАХТА_ОТДАЛ_РУДУ,\n      ШАХТА_НАХОДКА,\n')
+        open(p, 'w', encoding='utf-8').write(t)
+    d = 'src/main/resources/assets/mcfriend/lines'
+    os.makedirs(d, exist_ok=True)
+    open(d + '/mine_find_give.md', 'w', encoding='utf-8').write(НАХОДКИ_MD)
+    # 3) выдача
+    p = 'src/main/java/net/donila/friend/task/РудуТебе.java'
+    t = open(p, encoding='utf-8').read()
+    a = '      if (кинул > 0) {\n         Remark.сказать(who, Lines.ШАХТА_ОТДАЛ_РУДУ, null);\n      }\n'
+    if a not in t:
+        WARN.append('РудуТебе: нет блока кинул>0')
+        return
+    b = a + '''
+      if (кинул > 0 && net.donila.friend.skills.MineProgress.взят("\\u043d\\u0430\\u0445\\u043e\\u0434\\u043a\\u0438")) {
+         this.находки(who, кинул);
+      }
+'''
+    t = t.replace(a, b)
+    m = '''
+   private void находки(BoryaEntity who, int кинул) {
+      try {
+         if (!(who.level() instanceof ServerLevel мир) || мир.getServer() == null) {
+            return;
+         }
+         double шанс = Math.min(0.5, 0.08 + 0.012 * кинул);
+         if (мир.getRandom().nextDouble() >= шанс) {
+            return;
+         }
+         net.minecraft.world.level.storage.loot.LootTable таблица = мир.getServer().reloadableRegistries().getLootTable(
+            мир.getRandom().nextInt(3) == 0
+               ? net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON
+               : net.minecraft.world.level.storage.loot.BuiltInLootTables.ABANDONED_MINESHAFT
+         );
+         net.minecraft.world.level.storage.loot.LootParams параметры = new net.minecraft.world.level.storage.loot.LootParams.Builder(мир)
+            .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, who.position())
+            .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+         java.util.List<ItemStack> вещи = new java.util.ArrayList<>();
+         таблица.getRandomItems(параметры, мир.getRandom().nextLong(), вещи::add);
+         int отдал = 0;
+         for (ItemStack в : вещи) {
+            if (!в.isEmpty() && отдал < 2) {
+               Toss.подНоги(who, в, this.ты.position());
+               отдал++;
+            }
+         }
+         if (отдал > 0) {
+            Remark.сказать(who, Lines.ШАХТА_НАХОДКА, null);
+            McFriend.LOGGER.info("Боря: принёс находку из шахты ({} шт. стаков)", отдал);
+         }
+      } catch (RuntimeException е) {
+         McFriend.LOGGER.warn("Боря: находка не вышла: {}", е.toString());
+      }
+   }
+
+   @Override
+   public boolean done(BoryaEntity who) {'''
+    a2 = '\n   @Override\n   public boolean done(BoryaEntity who) {'
+    if a2 not in t:
+        WARN.append('РудуТебе: нет done()')
+        return
+    t = t.replace(a2, m, 1)
+    open(p, 'w', encoding='utf-8').write(t)
