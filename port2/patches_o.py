@@ -374,7 +374,7 @@ def long_mine(WARN):
     if a not in t:
         WARN.append('СамВШахту: нет условия 20 минут')
         return
-    b = ('      } else if (п.норма >= 1000 && мир.getGameTime() - п.начат > 1200L && мир.getOverworldClockTime() % 24000L >= 12500L && мир.getOverworldClockTime() % 24000L < 23000L) {\n'
+    b = ('      } else if (п.норма >= 1000 && мир.getGameTime() - п.начат > 1200L && мир.getDayTime() % 24000L >= 12500L && мир.getDayTime() % 24000L < 23000L) {\n'
          '         return "\\u0432\\u0435\\u0447\\u0435\\u0440";\n'
          '      } else if (п.норма < 1000 && мир.getGameTime() - п.начат >= 24000L) {\n'
          '         return "20 \\u043c\\u0438\\u043d\\u0443\\u0442";\n')
@@ -464,7 +464,7 @@ def long_mine(WARN):
          return "пирог";
       } else if (s.is(Items.HONEY_BOTTLE)) {
          return "мёд";
-      } else if (s.has(net.minecraft.core.component.DataComponents.JUKEBOX_PLAYABLE)) {
+      } else if (s.is(net.minecraft.tags.ItemTags.MUSIC_DISCS)) {
          return "пластинка";
       } else if (s.is(Items.ENCHANTED_BOOK)) {
          return "книга";
