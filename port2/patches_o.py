@@ -464,7 +464,7 @@ def long_mine(WARN):
          return "пирог";
       } else if (s.is(Items.HONEY_BOTTLE)) {
          return "мёд";
-      } else if (s.is(net.minecraft.tags.ItemTags.MUSIC_DISCS)) {
+      } else if (s.has(net.minecraft.core.component.DataComponents.JUKEBOX_PLAYABLE)) {
          return "пластинка";
       } else if (s.is(Items.ENCHANTED_BOOK)) {
          return "книга";
