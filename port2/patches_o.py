@@ -357,3 +357,25 @@ def surface(WARN):
     else:
         WARN.append('СамВШахту: нет return 1 в вход()')
     open(p, 'w', encoding='utf-8').write(t)
+
+
+def long_mine(WARN):
+    """«Сходи в шахту»: без нормы руды; Боря копает, пока не наступит вечер, он не устанет/проголодается или ты не позовёшь."""
+    p = 'src/main/java/net/donila/friend/wheel/Wheel.java'
+    t = open(p, encoding='utf-8').read()
+    a = 'int норма = СвояШахта.норма(MineProgress.уровень(), MineProgress.ПОСЛЕДНИЙ);'
+    if a not in t:
+        WARN.append('Wheel: нет расчёта нормы')
+    else:
+        open(p, 'w', encoding='utf-8').write(t.replace(a, 'int норма = 100000;'))
+    p = 'src/main/java/net/donila/friend/task/СамВШахту.java'
+    t = open(p, encoding='utf-8').read()
+    a = '      } else if (мир.getGameTime() - п.начат >= 24000L) {\n         return "20 \\u043c\\u0438\\u043d\\u0443\\u0442";\n'
+    if a not in t:
+        WARN.append('СамВШахту: нет условия 20 минут')
+        return
+    b = ('      } else if (п.норма >= 1000 && мир.getGameTime() - п.начат > 1200L && мир.getDayTime() % 24000L >= 12500L && мир.getDayTime() % 24000L < 23000L) {\n'
+         '         return "\\u0432\\u0435\\u0447\\u0435\\u0440";\n'
+         '      } else if (п.норма < 1000 && мир.getGameTime() - п.начат >= 24000L) {\n'
+         '         return "20 \\u043c\\u0438\\u043d\\u0443\\u0442";\n')
+    open(p, 'w', encoding='utf-8').write(t.replace(a, b))
