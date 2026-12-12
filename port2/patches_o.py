@@ -339,3 +339,21 @@ def mine(WARN):
         return
     t = t.replace(a2, m, 1)
     open(p, 'w', encoding='utf-8').write(t)
+
+
+def surface(WARN):
+    """Своя шахта: место входа искалось по карте высот; считаем поверхность по блокам."""
+    p = 'src/main/java/net/donila/friend/task/СамВШахту.java'
+    t = open(p, encoding='utf-8').read()
+    a = 'int y = мир.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, x, z);'
+    if t.count(a) < 1:
+        WARN.append('СамВШахту: нет getHeight в найтиМесто')
+        return
+    t = t.replace(a, 'int y = SurfacePort.y(мир, x, z);')
+    # диагностика: что стоит под ногами, когда «не земля»
+    b = '      } else {\n         return 1;\n      }\n   }\n\n   private void вниз('
+    if b in t:
+        t = t.replace(b, '      } else {\n         net.donila.friend.task.SurfacePort.почему(земля, ноги);\n         return 1;\n      }\n   }\n\n   private void вниз(')
+    else:
+        WARN.append('СамВШахту: нет return 1 в вход()')
+    open(p, 'w', encoding='utf-8').write(t)
