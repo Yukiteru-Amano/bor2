@@ -374,7 +374,7 @@ def long_mine(WARN):
     if a not in t:
         WARN.append('СамВШахту: нет условия 20 минут')
         return
-    b = ('      } else if (п.норма >= 1000 && мир.getGameTime() - п.начат > 1200L && мир.getDayTime() % 24000L >= 12500L && мир.getDayTime() % 24000L < 23000L) {\n'
+    b = ('      } else if (п.норма >= 1000 && мир.getGameTime() - п.начат > 1200L && мир.getOverworldClockTime() % 24000L >= 12500L && мир.getOverworldClockTime() % 24000L < 23000L) {\n'
          '         return "\\u0432\\u0435\\u0447\\u0435\\u0440";\n'
          '      } else if (п.норма < 1000 && мир.getGameTime() - п.начат >= 24000L) {\n'
          '         return "20 \\u043c\\u0438\\u043d\\u0443\\u0442";\n')
@@ -464,7 +464,7 @@ def long_mine(WARN):
          return "пирог";
       } else if (s.is(Items.HONEY_BOTTLE)) {
          return "мёд";
-      } else if (s.is(net.minecraft.tags.ItemTags.MUSIC_DISCS)) {
+      } else if (s.has(net.minecraft.core.component.DataComponents.JUKEBOX_PLAYABLE)) {
          return "пластинка";
       } else if (s.is(Items.ENCHANTED_BOOK)) {
          return "книга";
@@ -534,3 +534,20 @@ def gifts(WARN):
                 доп = '[взгляд недовольный] [голос ворчит]'
             s.append('%d. %s [%s] %s [тебе]' % (n, текст, метка, доп))
     open(p, 'w', encoding='utf-8').write('\n'.join(s) + '\n')
+
+
+def grass(WARN):
+    """26.x: трава вынесена из тега DIRT в GRASS_BLOCKS — добавляем её везде, где оригинал считал «землёй» по DIRT."""
+    import glob
+    n = 0
+    for p in glob.glob('src/main/java/**/*.java', recursive=True):
+        t = open(p, encoding='utf-8').read()
+        if 'BlockTags.DIRT' not in t:
+            continue
+        t2 = re.sub(r'(\w+)\.is\(BlockTags\.DIRT\)',
+                    r'(\1.is(BlockTags.DIRT) || \1.is(BlockTags.GRASS_BLOCKS))', t)
+        if t2 != t:
+            open(p, 'w', encoding='utf-8').write(t2)
+            n += t.count('BlockTags.DIRT')
+    if n == 0:
+        WARN.append('grass: BlockTags.DIRT не найден')
