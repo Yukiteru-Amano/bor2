@@ -35,7 +35,7 @@ public class McFriendClient implements ClientModInitializer {
 
    @Override
    public void onInitializeClient() {
-      org.slf4j.LoggerFactory.getLogger("mcfriend-port").info("ПОРТ: сборка раунда 49 (разведка пещер /пещеры)");
+      org.slf4j.LoggerFactory.getLogger("mcfriend-port").info("ПОРТ: сборка раунда 50 (разведка пещер /пещеры, фикс)");
       KeyMapping.Category категория = new KeyMapping.Category(McFriend.id("main"));
       КАТЕГОРИЯ = категория;
       openWheel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mcfriend.wheel", InputConstants.Type.KEYBOARD, 82, категория));

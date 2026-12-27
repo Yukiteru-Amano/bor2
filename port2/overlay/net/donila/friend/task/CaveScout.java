@@ -32,7 +32,7 @@ public final class CaveScout {
 
    public static void register() {
       CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
-         Commands.literal("пещеры").requires(кто -> кто.hasPermission(2)).executes(c -> run(c, 8))
+         Commands.literal("пещеры").requires(кто -> кто.getServer() != null).executes(c -> run(c, 8))
             .then(Commands.argument("кусков", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 16))
                .executes(c -> run(c, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "кусков"))))
       ));
