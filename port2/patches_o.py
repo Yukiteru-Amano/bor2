@@ -551,3 +551,14 @@ def grass(WARN):
             n += t.count('BlockTags.DIRT')
     if n == 0:
         WARN.append('grass: BlockTags.DIRT не найден')
+
+
+def scout(WARN):
+    """Разведка пещер: подключаем команду /пещеры (отладка, этап 1)."""
+    p = 'src/main/java/net/donila/friend/McFriend.java'
+    t = open(p, encoding='utf-8').read()
+    a = 'SkillsCommand.register();'
+    if a not in t:
+        WARN.append('McFriend: нет SkillsCommand.register()')
+        return
+    open(p, 'w', encoding='utf-8').write(t.replace(a, a + '\n      net.donila.friend.task.CaveScout.register();', 1))

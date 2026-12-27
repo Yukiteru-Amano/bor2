@@ -417,6 +417,7 @@ def run5():
     patches_o.long_mine(WARN)
     patches_o.gifts(WARN)
     patches_o.grass(WARN)
+    patches_o.scout(WARN)
 
 def run3():
     gui_fix('client/wheel/WheelScreen.java')
